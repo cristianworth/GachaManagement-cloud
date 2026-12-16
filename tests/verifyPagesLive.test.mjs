@@ -1,48 +1,66 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PAGES_ROUTES, verifyPagesLive } from '../scripts/verifyPagesLive.mjs';
+import { parseCliOptions, verifyPagesLive } from '../scripts/verifyPagesLive.mjs';
 
-const html = {
-    '/GachaManagement-cloud/': '<link rel="stylesheet" href="css/styles.css"><script type="module" src="js/index.js"></script>',
-    '/GachaManagement-cloud/demo/': '<link rel="stylesheet" href="demo/demo.css"><script type="module" src="demo/bootstrap.js"></script>'
+const rootHtml = '<title>Gacha Management</title><script>const template = "<base href=\"/${repo}/\">";</script><link rel="stylesheet" href="css/styles.css"><script type="module" src="js/index.js"></script><img src="img/brand-lotus.svg">';
+const demoHtml = '<base href="/GachaManagement-cloud/demo/"><meta name="robots" content="noindex"><link rel="stylesheet" href="demo/demo.css"><script type="module" src="demo/bootstrap.js"></script><img src="img/demo-events/cover.png">';
+const pages = new Map([
+    ['/GachaManagement-cloud/', rootHtml],
+    ['/GachaManagement-cloud/demo/', demoHtml]
+]);
+const assets = new Set([
+    '/GachaManagement-cloud/css/styles.css', '/GachaManagement-cloud/js/index.js', '/GachaManagement-cloud/img/brand-lotus.svg',
+    '/GachaManagement-cloud/demo/demo/demo.css', '/GachaManagement-cloud/demo/demo/bootstrap.js', '/GachaManagement-cloud/demo/img/demo-events/cover.png'
+]);
+const path = url => new URL(url).pathname;
+const response = (body = '', init = {}) => new Response(body, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' }, ...init });
+const fetcher = (overrides = {}) => async url => {
+    const pathname = path(url);
+    if (overrides[pathname] instanceof Error) throw overrides[pathname];
+    if (overrides[pathname]) return overrides[pathname];
+    if (pages.has(pathname)) return response(pages.get(pathname));
+    if (assets.has(pathname)) return response('', { headers: { 'content-type': 'application/octet-stream' } });
+    throw new Error(`Unexpected request: ${pathname}`);
 };
-const urlPath = url => new URL(url).pathname;
-const response = (body, init = {}) => new Response(body, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' }, ...init });
 
-test('verifies the public application and demo HTML routes with deterministic mocked fetches', async () => {
+test('fetches local assets referenced by both public routes and records deploy triage metadata', async () => {
     const calls = [];
-    const checks = await verifyPagesLive({ origin: 'https://pages.example.test', fetcher: async url => {
-        calls.push(url);
-        return response(html[urlPath(url)]);
+    const report = await verifyPagesLive({ origin: 'https://pages.example.test', runId: '12345', sha: 'abc123', now: () => '2026-12-16T01:15:00.000Z', fetcher: async url => {
+        calls.push(String(url)); return fetcher()(url);
     }});
-    assert.deepEqual(calls, ['https://pages.example.test/GachaManagement-cloud/', 'https://pages.example.test/GachaManagement-cloud/demo/']);
-    assert.deepEqual(checks.map(check => [check.status, check.errors]), [[200, []], [200, []]]);
+    assert.equal(report.verifiedAt, '2026-12-16T01:15:00.000Z');
+    assert.deepEqual(report.deployment, { runId: '12345', sha: 'abc123' });
+    assert.equal(report.routes.length, 2);
+    assert.deepEqual(report.routes.map(route => route.status), [200, 200]);
+    assert.deepEqual(report.routes.map(route => route.assets.length), [3, 3]);
+    assert.ok(calls.includes('https://pages.example.test/GachaManagement-cloud/css/styles.css'));
+    assert.ok(calls.includes('https://pages.example.test/GachaManagement-cloud/demo/demo/bootstrap.js'));
+    assert.deepEqual(report.failedRequests, []);
 });
 
-test('reports the URL, HTTP status and expected HTML content type for an unavailable route', async () => {
-    await assert.rejects(verifyPagesLive({ origin: 'https://pages.example.test', fetcher: async url => {
-        if (urlPath(url).endsWith('/demo/')) return response('', { status: 404, headers: { 'content-type': 'text/plain' } });
-        return response(html[urlPath(url)]);
-    }}), error => {
-        assert.match(error.message, /https:\/\/pages\.example\.test\/GachaManagement-cloud\/demo\//);
+test('reports a 404 asset with URL, HTTP status and structured triage evidence', async () => {
+    const missing = '/GachaManagement-cloud/demo/demo/demo.css';
+    await assert.rejects(verifyPagesLive({ origin: 'https://pages.example.test', runId: 'run-9', sha: 'deadbeef', now: () => '2026-12-16T01:16:00.000Z', fetcher: fetcher({
+        [missing]: response('', { status: 404, headers: { 'content-type': 'text/plain' } })
+    }) }), error => {
+        assert.equal(error.report.verifiedAt, '2026-12-16T01:16:00.000Z');
+        assert.deepEqual(error.report.deployment, { runId: 'run-9', sha: 'deadbeef' });
+        assert.deepEqual(error.report.failedRequests, [{ kind: 'asset', url: `https://pages.example.test${missing}`, status: 404, error: null }]);
         assert.match(error.message, /HTTP 404/);
-        assert.match(error.message, /Content-Type text\/plain/);
         return true;
     });
 });
 
-test('reports missing critical asset references as deploy triage evidence', async () => {
-    await assert.rejects(verifyPagesLive({ origin: 'https://pages.example.test', fetcher: async url => {
-        const path = urlPath(url);
-        return response(path.endsWith('/demo/') ? '<script src="demo/bootstrap.js"></script>' : html[path]);
-    }}), /missing critical asset reference href="demo\/demo\.css"/);
-});
-
-test('reports fetch failures without contacting a published Pages site', async () => {
+test('reports page network failures and keeps browser-only checks explicitly outside this layer', async () => {
     await assert.rejects(verifyPagesLive({ fetcher: async () => { throw new Error('offline test transport'); } }), error => {
-        for (const route of PAGES_ROUTES) assert.match(error.message, new RegExp(route.path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-        assert.match(error.message, /HTTP no response/);
-        assert.match(error.message, /request failed: offline test transport/);
+        assert.equal(error.report.failedRequests.length, 2);
+        assert.ok(error.report.failedRequests.every(request => request.error === 'offline test transport'));
+        assert.match(error.report.scope.limitations.join(' '), /Chromium/);
         return true;
     });
+});
+
+test('parses optional deploy metadata flags for CI or manual execution', () => {
+    assert.deepEqual(parseCliOptions(['--run-id', '17', '--sha', 'abc']), { runId: '17', sha: 'abc' });
+    assert.throws(() => parseCliOptions(['--run-id']), /incomplete/);
 });
