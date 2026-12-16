@@ -24,6 +24,19 @@ class PagesVerificationError extends Error {
 
 const contentType = response => response.headers?.get('content-type') ?? '';
 const timestamp = now => new Date(now()).toISOString();
+const expectedAssetMime = url => {
+    const extension = new URL(url).pathname.match(/(\.[a-z0-9]+)$/i)?.[1]?.toLowerCase();
+    if (['.js', '.mjs'].includes(extension)) return { label: 'JavaScript', pattern: /^(?:text|application)\/(?:javascript|ecmascript)(?:;|$)/i };
+    if (extension === '.css') return { label: 'text/css', pattern: /^text\/css(?:;|$)/i };
+    if (extension === '.json') return { label: 'application/json', pattern: /^application\/json(?:;|$)/i };
+    if (['.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.svg', '.ico'].includes(extension)) return { label: 'image/*', pattern: /^image\//i };
+    return null;
+};
+const invalidAssetMime = asset => {
+    const expected = expectedAssetMime(asset.url);
+    if (!expected || expected.pattern.test(asset.contentType)) return null;
+    return `asset Content-Type ${asset.contentType || '(missing)'} is incompatible with ${expected.label}`;
+};
 const localAssetUrls = (html, pageUrl) => {
     const declaredBase = /<base\s[^>]*\bhref\s*=\s*(["'])(.*?)\1/i.exec(html)?.[2];
     // The normal app writes its Pages base dynamically as /${repo}/; use its checked URL instead.
@@ -42,9 +55,9 @@ const localAssetUrls = (html, pageUrl) => {
 async function request(fetcher, url, kind) {
     try {
         const response = await fetcher(url);
-        return { kind, url, status: response.status, response };
+        return { kind, url, status: response.status, contentType: contentType(response), response };
     } catch (error) {
-        return { kind, url, status: null, error: error instanceof Error ? error.message : String(error) };
+        return { kind, url, status: null, contentType: null, error: error instanceof Error ? error.message : String(error) };
     }
 }
 
@@ -70,16 +83,19 @@ export async function verifyPagesLive({
                 const html = await page.response.text();
                 for (const marker of route.markers ?? []) if (!html.includes(marker)) check.errors.push(`missing static marker ${marker}`);
                 const assets = await Promise.all(localAssetUrls(html, new URL(url)).map(assetUrl => request(fetcher, assetUrl, 'asset')));
-                check.assets = assets.map(({ response, ...asset }) => asset);
-                for (const asset of assets) {
+                check.assets = assets.map(({ response, ...asset }) => ({ ...asset, mimeError: asset.status === 200 ? invalidAssetMime(asset) : null }));
+                for (const asset of check.assets) {
                     if (asset.error) check.errors.push(`asset request failed: ${asset.url}: ${asset.error}`);
                     else if (asset.status !== 200) check.errors.push(`asset HTTP ${asset.status}: ${asset.url}`);
+                    else if (asset.mimeError) check.errors.push(`${asset.mimeError}: ${asset.url}`);
                 }
             }
         }
         report.routes.push(check);
         for (const entry of [page, ...check.assets]) {
-            if (entry.error || (entry.status ?? 0) >= 400) report.failedRequests.push({ kind: entry.kind, url: entry.url, status: entry.status, error: entry.error ?? null });
+            if (entry.error || (entry.status ?? 0) >= 400 || entry.mimeError) {
+                report.failedRequests.push({ kind: entry.kind, url: entry.url, status: entry.status, error: entry.error ?? entry.mimeError ?? null });
+            }
         }
     }
     if (report.routes.some(route => route.errors.length)) throw new PagesVerificationError(report);

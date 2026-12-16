@@ -14,12 +14,18 @@ const assets = new Set([
 ]);
 const path = url => new URL(url).pathname;
 const response = (body = '', init = {}) => new Response(body, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' }, ...init });
+const assetMime = pathname => {
+    if (pathname.endsWith('.css')) return 'text/css';
+    if (pathname.endsWith('.js') || pathname.endsWith('.mjs')) return 'text/javascript';
+    if (pathname.endsWith('.json')) return 'application/json';
+    return 'image/svg+xml';
+};
 const fetcher = (overrides = {}) => async url => {
     const pathname = path(url);
     if (overrides[pathname] instanceof Error) throw overrides[pathname];
     if (overrides[pathname]) return overrides[pathname];
     if (pages.has(pathname)) return response(pages.get(pathname));
-    if (assets.has(pathname)) return response('', { headers: { 'content-type': 'application/octet-stream' } });
+    if (assets.has(pathname)) return response('', { headers: { 'content-type': assetMime(pathname) } });
     throw new Error(`Unexpected request: ${pathname}`);
 };
 
@@ -47,6 +53,22 @@ test('reports a 404 asset with URL, HTTP status and structured triage evidence',
         assert.deepEqual(error.report.deployment, { runId: 'run-9', sha: 'deadbeef' });
         assert.deepEqual(error.report.failedRequests, [{ kind: 'asset', url: `https://pages.example.test${missing}`, status: 404, error: null }]);
         assert.match(error.message, /HTTP 404/);
+        return true;
+    });
+});
+
+test('reports an invalid asset MIME type as structured triage evidence', async () => {
+    const script = '/GachaManagement-cloud/js/index.js';
+    await assert.rejects(verifyPagesLive({ origin: 'https://pages.example.test', fetcher: fetcher({
+        [script]: response('<html>unexpected</html>', { headers: { 'content-type': 'text/html' } })
+    }) }), error => {
+        assert.deepEqual(error.report.failedRequests, [{
+            kind: 'asset', url: `https://pages.example.test${script}`, status: 200,
+            error: 'asset Content-Type text/html is incompatible with JavaScript'
+        }]);
+        const asset = error.report.routes[0].assets.find(entry => entry.url.endsWith('/js/index.js'));
+        assert.equal(asset.contentType, 'text/html');
+        assert.match(asset.mimeError, /JavaScript/);
         return true;
     });
 });
