@@ -2,6 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTestDatabase } from './helpers/testDatabase.mjs';
 import { createDomHarness, waitFor } from './helpers/domHarness.mjs';
+import {
+    detectEndstateMatrixDivergence,
+    normalizeAnchorToUtc,
+    normalizeEndstateMatrixEntries,
+    normalizeEndstateMatrixEntry,
+} from '../js/utils/endstateMatrixNormalizer.js';
 
 const ACTIVE_CLOCK = '2026-11-10T19:59:59.999Z';
 const EXPIRED_CLOCK = '2026-11-10T20:00:00Z';
@@ -215,4 +221,121 @@ test('Endstate Matrix UI contract reports pending calendar without prompting for
         /Endstate Matrix aguarda o calendário da próxima fase; nenhum prazo foi inventado\./,
     );
     assert.equal(el('taskBatchDeadlineDialog'), null);
+});
+
+test('Endstate Matrix normalizer converts UTC+8 global and UTC-5 America anchors deterministically without DST', () => {
+    assert.equal(
+        normalizeAnchorToUtc('2026-11-11 04:00:00', 'UTC+8'),
+        '2026-11-10T20:00:00.000Z',
+    );
+    assert.equal(
+        normalizeAnchorToUtc('2026-11-10T15:00:00', 'UTC-5'),
+        '2026-11-10T20:00:00.000Z',
+    );
+    assert.equal(
+        normalizeAnchorToUtc('2026-11-10T20:00:00Z'),
+        '2026-11-10T20:00:00.000Z',
+    );
+
+    assert.throws(() => normalizeAnchorToUtc('2026-11-10 15:00:00', 'America/New_York'), /Unsupported or ambiguous/);
+    assert.throws(() => normalizeAnchorToUtc('2026-11-10 15:00:00'), /timezone_base is required/);
+    assert.throws(() => normalizeAnchorToUtc('2026-02-30 04:00:00', 'UTC+8'), /Impossible calendar date/);
+});
+
+test('Endstate Matrix normalizer enforces ADR catalogue invariants, provenance, and deterministic sorting', () => {
+    const normalized = normalizeEndstateMatrixEntries([
+        {
+            calendar_key: ' 3.8 ',
+            anchor_at: '2026-12-23 04:00:00',
+            provenance: {
+                source_url: 'https://wutheringwaves.kurogames.com/en/main/news/detail/9999',
+                timezone_base: 'UTC+8',
+                verified_at: '2026-11-12',
+            },
+        },
+        {
+            calendar_key: '3.7',
+            anchor_at: '2026-11-10T20:00:00Z',
+            provenance: {
+                source_url: 'https://game8.co/games/Wuthering-Waves/archives/572518',
+                timezone_base: 'UTC+8',
+                verified_at: '2026-10-01',
+            },
+        },
+    ]);
+
+    assert.deepEqual(normalized.map(item => item.calendar_key), ['3.7', '3.8']);
+    assert.equal(normalized[0].shared_key, 'endgame:WuWa:endstate-matrix:3.7');
+    assert.equal(normalized[0].refresh_type, 0);
+    assert.equal(normalized[0].repeat_days, null);
+    assert.equal(normalized[1].anchor_at, '2026-12-22T20:00:00.000Z');
+
+    assert.throws(() => normalizeEndstateMatrixEntry({
+        calendar_key: '3.8',
+        anchor_at: '2026-12-23 04:00:00',
+        refresh_type: 1,
+        provenance: {
+            source_url: 'https://wutheringwaves.kurogames.com/en/main/news/detail/9999',
+            timezone_base: 'UTC+8',
+            verified_at: '2026-11-12',
+        },
+    }), /refresh_type = 0/);
+
+    assert.throws(() => normalizeEndstateMatrixEntry({
+        calendar_key: '3.8',
+        anchor_at: '2026-12-23 04:00:00',
+        repeat_days: 42,
+        provenance: {
+            source_url: 'https://wutheringwaves.kurogames.com/en/main/news/detail/9999',
+            timezone_base: 'UTC+8',
+            verified_at: '2026-11-12',
+        },
+    }), /repeat_days = null/);
+
+    assert.throws(() => normalizeEndstateMatrixEntries([
+        normalized[0],
+        { ...normalized[0] },
+    ]), /Duplicate calendar_key/);
+});
+
+test('Endstate Matrix divergence detector flags expired phases and version mismatches for review', () => {
+    const activeEntry = {
+        calendar_key: '3.7',
+        anchor_at: '2026-11-10T20:00:00Z',
+        provenance: {
+            source_url: 'https://game8.co/games/Wuthering-Waves/archives/572518',
+            timezone_base: 'UTC+8',
+            verified_at: '2026-10-01',
+        },
+    };
+
+    assert.deepEqual(
+        detectEndstateMatrixDivergence({
+            activeEntry,
+            discoveryPayload: { version: '3.7' },
+            now: ACTIVE_CLOCK,
+        }),
+        {
+            needs_review: false,
+            is_expired: false,
+            version_mismatch: false,
+            active_calendar_key: '3.7',
+            discovered_version: '3.7',
+        },
+    );
+
+    assert.deepEqual(
+        detectEndstateMatrixDivergence({
+            activeEntry,
+            discoveryPayload: { version: '3.8' },
+            now: EXPIRED_CLOCK,
+        }),
+        {
+            needs_review: true,
+            is_expired: true,
+            version_mismatch: true,
+            active_calendar_key: '3.7',
+            discovered_version: '3.8',
+        },
+    );
 });
