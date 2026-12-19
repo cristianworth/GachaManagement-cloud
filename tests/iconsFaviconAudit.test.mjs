@@ -5,10 +5,37 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
 import { getAppBasePath } from '../js/utils/appPaths.js';
+import {
+    ACTION_ICONS,
+    ACTION_ICON_ALIASES,
+    getActionIconSvg,
+    hasActionIcon,
+    resolveActionIconKey
+} from '../js/utils/actionIconsMap.js';
 import { DEMO_BASE_PATH } from '../scripts/buildDemo.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const readProjectFile = path => readFile(resolve(root, path), 'utf8');
+
+async function renderAppShellDocument() {
+    const html = await readProjectFile('index.html');
+    const dom = new JSDOM(html, { url: 'http://localhost/' });
+    const previousWindow = globalThis.window;
+    const previousDocument = globalThis.document;
+    const previousMutationObserver = globalThis.MutationObserver;
+    globalThis.window = dom.window;
+    globalThis.document = dom.window.document;
+    globalThis.MutationObserver = dom.window.MutationObserver;
+    try {
+        const { initializeAppShell } = await import('../js/ui/appShell.js');
+        initializeAppShell();
+        return dom.window.document;
+    } finally {
+        globalThis.window = previousWindow;
+        globalThis.document = previousDocument;
+        globalThis.MutationObserver = previousMutationObserver;
+    }
+}
 
 test('index.html uses relative favicon and local asset paths compatible with GitHub Pages base href', async () => {
     const html = await readProjectFile('index.html');
@@ -42,10 +69,14 @@ test('brand-lotus.svg is an accessible SVG asset referenced consistently in inde
     assert.match(svg, /^<svg\b[^>]*viewBox="0 0 64 64"/);
     assert.match(svg, /aria-label="[^"]+"/);
 
-    const appShell = await readProjectFile('js/ui/appShell.js');
-    assert.match(appShell, /\$\{Router\.BASE_PATH\}\/img\/brand-lotus\.svg/);
-    assert.match(appShell, /class="app-brand"[^>]*aria-label="[^"]+"/);
-    assert.match(appShell, /class="app-brand-mark"[^>]*alt=""[^>]*aria-hidden="true"/);
+    const doc = await renderAppShellDocument();
+    const brandLink = doc.querySelector('.app-brand');
+    assert.ok(brandLink?.getAttribute('aria-label')?.trim());
+
+    const brandMark = doc.querySelector('.app-brand-mark');
+    assert.equal(brandMark?.getAttribute('src'), '/img/brand-lotus.svg');
+    assert.equal(brandMark?.getAttribute('alt'), '');
+    assert.equal(brandMark?.getAttribute('aria-hidden'), 'true');
 
     assert.equal(getAppBasePath({ hostname: 'cristianworth.github.io', pathname: '/GachaManagement-cloud/tasks' }), '/GachaManagement-cloud');
     assert.equal(getAppBasePath({ hostname: 'localhost', pathname: '/tasks' }), '');
@@ -65,8 +96,7 @@ test('Pages and demo builds preserve relative favicon paths under /GachaManageme
 });
 
 test('navigation and action icon controls preserve accessible names and aria-hidden decorative icons', async () => {
-    const html = await readProjectFile('index.html');
-    const doc = new JSDOM(html).window.document;
+    const doc = await renderAppShellDocument();
 
     for (const id of ['agendaPreviousMonth', 'agendaNextMonth', 'taskPreviousMonth', 'taskNextMonth', 'notificationsButton']) {
         const button = doc.getElementById(id);
@@ -78,13 +108,14 @@ test('navigation and action icon controls preserve accessible names and aria-hid
     const notificationsSvg = doc.querySelector('#notificationsButton svg');
     assert.equal(notificationsSvg?.getAttribute('aria-hidden'), 'true');
 
-    const appShell = await readProjectFile('js/ui/appShell.js');
-    const navSvgMatches = appShell.match(/<svg class="app-nav-symbol"[^>]*>/g) ?? [];
-    assert.equal(navSvgMatches.length, 3);
-    for (const tag of navSvgMatches) {
-        assert.match(tag, /aria-hidden="true"/);
+    const navSvgs = [...doc.querySelectorAll('.app-nav-symbol')];
+    assert.equal(navSvgs.length, 3);
+    for (const svg of navSvgs) {
+        assert.equal(svg.getAttribute('aria-hidden'), 'true');
     }
-    assert.match(appShell, /<summary aria-label="Configurações">/);
+
+    const settingsSummary = doc.querySelector('.app-settings > summary');
+    assert.equal(settingsSummary?.getAttribute('aria-label'), 'Configurações');
 
     for (const file of ['js/ui/gameUI.js', 'js/ui/taskUI.js']) {
         const source = await readProjectFile(file);
@@ -97,4 +128,42 @@ test('navigation and action icon controls preserve accessible names and aria-hid
 
     const eventReview = await readProjectFile('js/ui/eventReviewUI.js');
     assert.match(eventReview, /ignoreIcon\.className = 'button-icon';\s*ignoreIcon\.setAttribute\('aria-hidden', 'true'\);/);
+});
+
+test('actionIconsMap provides standardized inline SVGs for all canonical actions and aliases', () => {
+    const expectedCanonical = ['save', 'edit', 'delete', 'ignore', 'refresh', 'back', 'prev', 'next'];
+    assert.deepEqual(Object.keys(ACTION_ICONS), expectedCanonical);
+
+    for (const key of expectedCanonical) {
+        assert.equal(hasActionIcon(key), true);
+        assert.equal(resolveActionIconKey(key), key);
+
+        const markup = getActionIconSvg(key, { className: 'button-icon-svg', size: 16 });
+        assert.ok(markup, `Expected SVG markup for "${key}"`);
+
+        const svg = new JSDOM(markup).window.document.querySelector('svg');
+        assert.ok(svg, `Expected valid <svg> element for "${key}"`);
+        assert.equal(svg.getAttribute('viewBox'), '0 0 24 24');
+        assert.equal(svg.getAttribute('fill'), 'none');
+        assert.equal(svg.getAttribute('stroke'), 'currentColor');
+        assert.equal(svg.getAttribute('stroke-width'), '1.8');
+        assert.equal(svg.getAttribute('stroke-linecap'), 'round');
+        assert.equal(svg.getAttribute('stroke-linejoin'), 'round');
+        assert.equal(svg.getAttribute('aria-hidden'), 'true');
+        assert.equal(svg.getAttribute('class'), 'button-icon-svg');
+        assert.equal(svg.getAttribute('width'), '16');
+        assert.equal(svg.getAttribute('height'), '16');
+        assert.ok(svg.children.length >= 1, `Expected SVG shapes for "${key}"`);
+    }
+
+    for (const [alias, canonical] of Object.entries(ACTION_ICON_ALIASES)) {
+        assert.equal(hasActionIcon(alias), true);
+        assert.equal(resolveActionIconKey(alias), canonical);
+        assert.equal(getActionIconSvg(alias), getActionIconSvg(canonical));
+    }
+
+    assert.equal(resolveActionIconKey('  SAVE  '), 'save');
+    assert.equal(hasActionIcon('unknown-icon'), false);
+    assert.equal(resolveActionIconKey(''), null);
+    assert.equal(getActionIconSvg('unknown-icon'), null);
 });
