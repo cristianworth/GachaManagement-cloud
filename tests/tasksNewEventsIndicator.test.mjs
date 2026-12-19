@@ -1,80 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-
-const NEW_EVENT_WINDOW_MS = 72 * 60 * 60 * 1000;
-
-function toTimestampMs(value) {
-    if (value == null) return Number.NaN;
-    if (value instanceof Date) return value.getTime();
-    if (typeof value === 'number') return value;
-    return Date.parse(value);
-}
-
-/**
- * Pure reference evaluator for the discrete "new event" indicator in Tasks.
- * Mirrors the specification in docs/adr-tasks-new-events-indicator.md.
- */
-function isTaskNewEvent(task, now, { windowMs = NEW_EVENT_WINDOW_MS } = {}) {
-    if (!task || task.eventCandidateId == null || task.isDone) return false;
-    if (task.eventSeenAt != null) return false;
-
-    const importedAtMs = toTimestampMs(task.firstImportedAt);
-    const nowMs = toTimestampMs(now);
-    if (!Number.isFinite(importedAtMs) || !Number.isFinite(nowMs)) return false;
-
-    const ageMs = nowMs - importedAtMs;
-    return ageMs >= 0 && ageMs < windowMs;
-}
-
-/**
- * Pure reference state transition for syncing an edition into a task record.
- * Preserves firstImportedAt across deadline/cover updates and repeated syncs.
- */
-function syncEditionTask(existingTask, incomingEdition, syncNow) {
-    const syncIso = new Date(toTimestampMs(syncNow)).toISOString();
-    if (!existingTask || existingTask.externalId !== incomingEdition.externalId) {
-        return {
-            externalId: incomingEdition.externalId,
-            eventCandidateId: incomingEdition.candidateId,
-            description: incomingEdition.name,
-            expirationDate: existingTask?.externalId === incomingEdition.externalId && existingTask.eventDeadlineManual
-                ? existingTask.expirationDate
-                : incomingEdition.expirationDate,
-            coverUrl: incomingEdition.coverUrl ?? null,
-            startAt: incomingEdition.startAt ?? null,
-            eventDeadlineManual: false,
-            isDone: false,
-            firstImportedAt: syncIso,
-            lastSeenAt: syncIso,
-        };
-    }
-
-    return {
-        ...existingTask,
-        description: incomingEdition.name ?? existingTask.description,
-        expirationDate: existingTask.eventDeadlineManual
-            ? existingTask.expirationDate
-            : (incomingEdition.expirationDate ?? existingTask.expirationDate),
-        coverUrl: incomingEdition.coverUrl?.trim() ? incomingEdition.coverUrl : existingTask.coverUrl,
-        startAt: incomingEdition.startAt !== undefined ? incomingEdition.startAt : existingTask.startAt,
-        // Never overwrite the original first-import timestamp of the edition.
-        firstImportedAt: existingTask.firstImportedAt ?? syncIso,
-        lastSeenAt: syncIso,
-    };
-}
-
-function markEventSeenForProfile(seenByProfile, profileId, task, seenAt) {
-    const profileMap = seenByProfile.get(profileId) ?? new Map();
-    if (!seenByProfile.has(profileId)) seenByProfile.set(profileId, profileMap);
-    const seenIso = new Date(toTimestampMs(seenAt)).toISOString();
-    if (!profileMap.has(task.externalId)) {
-        profileMap.set(task.externalId, seenIso);
-    }
-    return {
-        ...task,
-        eventSeenAt: profileMap.get(task.externalId),
-    };
-}
+import {
+    NEW_EVENT_WINDOW_MS,
+    toTimestampMs,
+    toIsoTimestamp,
+    isTaskNewEvent,
+    syncEditionTask,
+    markEventSeenForProfile,
+    serializeSeenEventsState,
+    deserializeSeenEventsState,
+} from '../js/utils/tasksNewEventsIndicator.js';
 
 test('preserves original firstImportedAt across repeated syncs and deadline or cover updates', () => {
     const t0 = Date.parse('2026-10-10T10:30:00Z');
@@ -189,6 +124,10 @@ test('persists seen state per profile and keeps it hidden across deadline or cov
     assert.equal(isTaskNewEvent(cranSeenTask, importedAt + 7200_000), false);
     assert.equal(isTaskNewEvent(demoTask, importedAt + 7200_000), true);
 
+    // Re-marking the same edition for the same profile preserves the original seenAt timestamp.
+    const cranSeenAgain = markEventSeenForProfile(seenByProfile, 'cran', cranSeenTask, importedAt + 7200_000);
+    assert.equal(cranSeenAgain.eventSeenAt, cranSeenTask.eventSeenAt);
+
     // Updating deadline and cover on the same edition must not clear seen state for cran.
     const updatedTask = syncEditionTask(cranSeenTask, {
         externalId: 'echo-erase::2026-10-10T09:00:00Z',
@@ -228,4 +167,87 @@ test('demo mode anchors firstImportedAt to visitor import instant rather than st
         isDone: false,
     };
     assert.equal(isTaskNewEvent(seededManualTask, visitorFirstVisit), false);
+});
+
+test('handles timestamp parsing, window edge cases, and invalid inputs safely', () => {
+    const importedAt = Date.parse('2026-10-10T10:30:00Z');
+    assert.equal(Number.isNaN(toTimestampMs(null)), true);
+    assert.equal(Number.isNaN(toTimestampMs('   ')), true);
+    assert.equal(Number.isNaN(toTimestampMs(Number.POSITIVE_INFINITY)), true);
+    assert.equal(Number.isNaN(toTimestampMs({})), true);
+    assert.equal(toIsoTimestamp('not-a-date'), null);
+    assert.equal(toIsoTimestamp(new Date(importedAt)), '2026-10-10T10:30:00.000Z');
+
+    const task = {
+        eventCandidateId: 12,
+        firstImportedAt: new Date(importedAt),
+        eventSeenAt: '   ',
+        isDone: false,
+    };
+    assert.equal(isTaskNewEvent(task, new Date(importedAt + 1000)), true);
+    assert.equal(isTaskNewEvent(task, importedAt + 1000, { windowMs: 0 }), false);
+    assert.equal(isTaskNewEvent(task, importedAt + 1000, { windowMs: -500 }), false);
+    assert.equal(isTaskNewEvent(task, importedAt + 1000, { windowMs: Number.NaN }), false);
+    assert.equal(isTaskNewEvent(null, importedAt), false);
+    assert.equal(isTaskNewEvent(task, 'invalid-now'), false);
+
+    assert.throws(() => syncEditionTask(null, { externalId: 'x' }, 'bad-date'), /Invalid sync timestamp/);
+    assert.throws(() => syncEditionTask(null, null, importedAt), /Invalid incoming edition/);
+
+    // Blank incoming coverUrl keeps existing coverUrl.
+    const existing = syncEditionTask(null, {
+        externalId: 'cover-keep::2026-10-10T09:00:00Z',
+        candidateId: 5,
+        name: 'Cover Keep',
+        coverUrl: 'https://cdn.example/keep.png',
+    }, importedAt);
+    const updated = syncEditionTask(existing, {
+        externalId: 'cover-keep::2026-10-10T09:00:00Z',
+        candidateId: 5,
+        name: 'Cover Keep',
+        coverUrl: '   ',
+    }, importedAt + 1000);
+    assert.equal(updated.coverUrl, 'https://cdn.example/keep.png');
+});
+
+test('serializes and deserializes seen state safely while rejecting malformed or unsafe entries', () => {
+    const t1 = '2026-10-10T12:00:00.000Z';
+    const t2 = '2026-10-11T08:30:00.000Z';
+    const seenByProfile = new Map();
+    markEventSeenForProfile(seenByProfile, 'cran', { externalId: 'ev-a::1' }, t1);
+    markEventSeenForProfile(seenByProfile, 'demo', { id: 88 }, t2);
+
+    // Invalid profile/task inputs are ignored without mutating valid entries.
+    const ignored = markEventSeenForProfile(seenByProfile, '  ', { externalId: 'ev-a::1' }, t1);
+    assert.equal(ignored.eventSeenAt, undefined);
+    assert.equal(markEventSeenForProfile(seenByProfile, 'cran', null, t1), null);
+
+    const serialized = serializeSeenEventsState(seenByProfile);
+    const restored = deserializeSeenEventsState(serialized);
+    assert.equal(restored.get('cran')?.get('ev-a::1'), t1);
+    assert.equal(restored.get('demo')?.get('88'), t2);
+
+    // Malformed JSON and non-object roots return an empty Map without throwing.
+    assert.equal(deserializeSeenEventsState('').size, 0);
+    assert.equal(deserializeSeenEventsState('{corrupt').size, 0);
+    assert.equal(deserializeSeenEventsState('null').size, 0);
+    assert.equal(deserializeSeenEventsState('[]').size, 0);
+
+    // Prototype-pollution keys and invalid timestamps are stripped during deserialization.
+    const hostileJson = JSON.stringify({
+        __proto__: { evil: t1 },
+        constructor: { evil: t1 },
+        cran: {
+            __proto__: t1,
+            prototype: t1,
+            valid: '2026-10-12T00:00:00Z',
+            badDate: 'not-a-timestamp',
+            '': t1,
+        },
+        badProfileShape: ['not-an-object'],
+    });
+    const sanitized = deserializeSeenEventsState(hostileJson);
+    assert.equal(sanitized.size, 1);
+    assert.equal(sanitized.get('cran')?.size, 1);
+    assert.equal(sanitized.get('cran')?.get('valid'), '2026-10-12T00:00:00.000Z');
 });
