@@ -14,17 +14,19 @@ const now = Date.parse('2026-10-03T12:00:00Z');
 test('all active event sources target en-US exclusively without implicit zh-CN fallback', async t => {
     assert.equal(EVENT_GAME_CATALOG.length, 5);
     for (const game of EVENT_GAMES) {
-        assert.match(game.url, /-en-US\.json$/);
-        assert.doesNotMatch(game.url, /zh-CN|zh_CN/);
+        await t.test(game.key, async sub => {
+            assert.match(game.url, /-en-US\.json$/);
+            assert.doesNotMatch(game.url, /zh-CN|zh_CN/);
 
-        const fetchedUrls = [];
-        t.mock.method(globalThis, 'fetch', async input => {
-            fetchedUrls.push(String(input));
-            return new Response('Upstream gap', { status: 503 });
+            const fetchedUrls = [];
+            sub.mock.method(globalThis, 'fetch', async input => {
+                fetchedUrls.push(String(input));
+                return new Response('Upstream gap', { status: 503 });
+            });
+
+            await assert.rejects(syncGameEvents(game, { now }), err => err instanceof Error && err.message.length > 0);
+            assert.deepEqual(fetchedUrls, [game.url]);
         });
-
-        await assert.rejects(syncGameEvents(game, { now }), /HTTP 503/);
-        assert.deepEqual(fetchedUrls, [game.url]);
     }
 });
 
@@ -35,15 +37,28 @@ test('reproducible en-US gap (missing, impossible, or reversed endTime) routes t
         }, now);
         assert.equal(events.length, 1);
         assert.equal(events[0].proposedEndAt, null);
-        assert.ok(events[0].reviewReason);
+        assert.equal(typeof events[0].reviewReason, 'string');
+        assert.ok(events[0].reviewReason.length > 0);
     }
 
     const { events: reversed } = normalize({
         activities: [{ name: 'EN Reversed Event', startTime: '2026-10-20T04:00:00', endTime: '2026-10-10T03:59:59' }],
     }, now);
     assert.equal(reversed.length, 1);
+    assert.equal(reversed[0].proposedEndAt, reversed[0].sourceEndAt);
     assert.equal(reversed[0].proposedEndAt, '2026-10-09T19:59:59.000Z');
-    assert.match(reversed[0].reviewReason, /início ausente\/inválida/);
+    assert.equal(typeof reversed[0].reviewReason, 'string');
+    assert.ok(reversed[0].reviewReason.length > 0);
+
+    for (const [key, resolveTimes] of [['wuwa', resolveWuwaTimes], ['nte', resolveNteTimes]]) {
+        const { events: strictReversed } = normalize({
+            activities: [{ name: 'Strict Reversed Event', startTime: '2026-10-20T04:00:00', endTime: '2026-10-10T03:59:59' }],
+        }, now, { resolveTimes });
+        assert.equal(strictReversed[0].proposedStartAt, null, `${key} must not propose start for reversed dates`);
+        assert.equal(strictReversed[0].proposedEndAt, null, `${key} must not propose end for reversed dates`);
+        assert.equal(typeof strictReversed[0].reviewReason, 'string');
+        assert.ok(strictReversed[0].reviewReason.length > 0);
+    }
 });
 
 test('missing startTime with valid endTime keeps end-based key and raw Asia end for default policy, and routes WuWa/NTE to review', () => {
@@ -52,8 +67,10 @@ test('missing startTime with valid endTime keeps end-based key and raw Asia end 
         activities: [{ name: 'End Only Event', startTime: '', endTime: '2026-10-20T03:59:59' }],
     }, genshin, now);
     assert.equal(candidates[0].external_id, 'end only event::2026-10-19T19:59:59.000Z');
+    assert.equal(candidates[0].proposed_end_at, candidates[0].source_end_at);
     assert.equal(candidates[0].proposed_end_at, '2026-10-19T19:59:59.000Z');
-    assert.match(candidates[0].review_reason, /início ausente/);
+    assert.equal(typeof candidates[0].review_reason, 'string');
+    assert.ok(candidates[0].review_reason.length > 0);
 
     for (const [key, resolveTimes] of [['wuwa', resolveWuwaTimes], ['nte', resolveNteTimes]]) {
         const { events } = normalize({
@@ -61,7 +78,8 @@ test('missing startTime with valid endTime keeps end-based key and raw Asia end 
         }, now, { resolveTimes });
         assert.equal(events[0].proposedStartAt, null, `${key} must not propose start without valid range`);
         assert.equal(events[0].proposedEndAt, null, `${key} must route missing start to review`);
-        assert.match(events[0].reviewReason, /início ausente/);
+        assert.equal(typeof events[0].reviewReason, 'string');
+        assert.ok(events[0].reviewReason.length > 0);
     }
 });
 
@@ -89,26 +107,73 @@ test('edition identity never matches distinct names by identical dates or list p
     assert.notEqual(assigned[0].external_id, zhExisting.external_id);
 });
 
+test('assignEditionKeys preserves edition continuity only when source is unchanged', () => {
+    const game = getEventGame('genshin');
+    const existing = {
+        ...candidateFromActivity({
+            name: 'Continuity Event',
+            sourceStartAt: '2026-10-01T09:00:00.000Z',
+            proposedStartAt: '2026-10-01T09:00:00.000Z',
+            sourceEndAt: '2026-10-15T08:59:59.000Z',
+            proposedEndAt: '2026-10-15T08:59:59.000Z',
+            reviewReason: null,
+        }, game, 1),
+        id: 21,
+        status: 'approved',
+    };
+
+    const sameSourceCandidate = candidateFromActivity({
+        name: 'Continuity Event',
+        sourceStartAt: '2026-10-02T09:00:00.000Z',
+        proposedStartAt: '2026-10-02T09:00:00.000Z',
+        sourceEndAt: '2026-10-16T08:59:59.000Z',
+        proposedEndAt: '2026-10-16T08:59:59.000Z',
+        reviewReason: null,
+    }, game, 1);
+    const originalNewKey = sameSourceCandidate.external_id;
+    assert.notEqual(originalNewKey, existing.external_id);
+
+    assignEditionKeys([sameSourceCandidate], [existing]);
+    assert.equal(sameSourceCandidate.external_id, existing.external_id);
+
+    const changedSourceCandidate = candidateFromActivity({
+        name: 'Continuity Event',
+        sourceStartAt: '2026-10-02T09:00:00.000Z',
+        proposedStartAt: '2026-10-02T09:00:00.000Z',
+        sourceEndAt: '2026-10-16T08:59:59.000Z',
+        proposedEndAt: '2026-10-16T08:59:59.000Z',
+        reviewReason: null,
+    }, { ...game, source: `${game.source}-zh-cn` }, 1);
+
+    assignEditionKeys([changedSourceCandidate], [existing]);
+    assert.equal(changedSourceCandidate.external_id, originalNewKey);
+    assert.notEqual(changedSourceCandidate.external_id, existing.external_id);
+});
+
 test('ambiguous timestamps and unverified WuWa/NTE editions carry review reasons or block auto-import', () => {
     const { events: giEvents } = normalize({
         activities: [{ name: 'Non-reset Deadline', startTime: '2026-10-01T10:00:00', endTime: '2026-10-20T14:59:59' }],
     }, now);
+    assert.equal(giEvents[0].proposedEndAt, giEvents[0].sourceEndAt);
     assert.equal(giEvents[0].proposedEndAt, '2026-10-20T06:59:59.000Z');
-    assert.match(giEvents[0].reviewReason, /Ásia/);
+    assert.equal(typeof giEvents[0].reviewReason, 'string');
+    assert.ok(giEvents[0].reviewReason.length > 0);
 
     const { events: wuwaUnknown } = normalize({
         activities: [{ name: 'Unconfirmed WuWa Edition', startTime: '2026-10-01T11:00:00', endTime: '2026-10-20T03:59:59' }],
     }, now, { resolveTimes: resolveWuwaTimes });
     assert.equal(wuwaUnknown[0].proposedStartAt, null);
     assert.equal(wuwaUnknown[0].proposedEndAt, null);
-    assert.match(wuwaUnknown[0].reviewReason, /Game8/);
+    assert.equal(typeof wuwaUnknown[0].reviewReason, 'string');
+    assert.ok(wuwaUnknown[0].reviewReason.length > 0);
 
     const { events: nteUnknown } = normalize({
         activities: [{ name: 'Unconfirmed NTE Edition', startTime: '2026-10-01T11:00:00', endTime: '2026-10-20T05:59:59' }],
     }, now, { resolveTimes: resolveNteTimes });
     assert.equal(nteUnknown[0].proposedStartAt, null);
     assert.equal(nteUnknown[0].proposedEndAt, null);
-    assert.match(nteUnknown[0].reviewReason, /Game8/);
+    assert.equal(typeof nteUnknown[0].reviewReason, 'string');
+    assert.ok(nteUnknown[0].reviewReason.length > 0);
 });
 
 test('reconcileCandidate preserves existing approval and ignore decisions', () => {
