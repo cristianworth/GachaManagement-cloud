@@ -19,17 +19,18 @@ import { getGameDailyCycleStart } from '../js/utils/gameDailyState.js';
 import { normalizeStarRailAssistantActivities } from '../js/events/starRailAssistant.js';
 import { resolveWuwaTimes } from '../js/events/wuwa.js';
 import { resolveNteTimes } from '../js/events/nte.js';
+import {
+    isStrictHttpsUrl,
+    normalizeLocale,
+    buildActivityUrl,
+    minutesPerUnitToStaminaPerMinute,
+    staminaPerMinuteToMinutesPerUnit,
+    normalizeStaminaCapability,
+    normalizeCatalogVariant,
+    isActiveCatalogVariant,
+} from '../js/utils/regionalVariants.js';
 
 const execFileAsync = promisify(execFile);
-
-function isStrictHttpsUrl(value) {
-    try {
-        const url = new URL(value);
-        return url.protocol === 'https:' && Boolean(url.hostname) && !url.username && !url.password && !/\s/.test(value);
-    } catch {
-        return false;
-    }
-}
 
 test('API catalog entries preserve unique identifiers, HTTPS endpoints and edition identity', () => {
     assert.ok(EVENT_GAME_CATALOG.length >= 5);
@@ -49,23 +50,30 @@ test('API catalog entries preserve unique identifiers, HTTPS endpoints and editi
         assert.ok(game.name && typeof game.name === 'string');
         assert.ok(game.abbreviation && typeof game.abbreviation === 'string');
         assert.ok(game.source && typeof game.source === 'string');
-        assert.ok(game.apiKey && typeof game.apiKey === 'string');
         assert.equal(game.identity, 'edition');
         assert.equal(game.cleanupExpired, true);
-        assert.ok(isStrictHttpsUrl(game.url), `${game.key}: url must be strict HTTPS`);
-        assert.equal(game.url, `https://starrailassistant.top/api/v1/activity/${game.apiKey}-en-US.json`);
+
+        const locale = normalizeLocale(game.locale);
+        if (game.status === 'active') {
+            assert.ok(game.apiKey && typeof game.apiKey === 'string');
+            assert.ok(isStrictHttpsUrl(game.url), `${game.key}: url must be strict HTTPS`);
+            assert.equal(game.url, buildActivityUrl(game.apiKey, locale));
+            assert.equal(apiKeys.has(game.apiKey), false, `Duplicate apiKey: ${game.apiKey}`);
+            assert.equal(urls.has(game.url), false, `Duplicate url: ${game.url}`);
+            apiKeys.add(game.apiKey);
+            urls.add(game.url);
+        } else if (game.apiKey) {
+            assert.equal(apiKeys.has(game.apiKey), false, `Duplicate apiKey: ${game.apiKey}`);
+            apiKeys.add(game.apiKey);
+        }
 
         assert.equal(keys.has(game.key), false, `Duplicate catalog key: ${game.key}`);
         assert.equal(abbreviations.has(game.abbreviation), false, `Duplicate abbreviation: ${game.abbreviation}`);
         assert.equal(sources.has(game.source), false, `Duplicate source: ${game.source}`);
-        assert.equal(apiKeys.has(game.apiKey), false, `Duplicate apiKey: ${game.apiKey}`);
-        assert.equal(urls.has(game.url), false, `Duplicate url: ${game.url}`);
 
         keys.add(game.key);
         abbreviations.add(game.abbreviation);
         sources.add(game.source);
-        apiKeys.add(game.apiKey);
-        urls.add(game.url);
 
         if (game.timePolicy) {
             assert.ok(isStrictHttpsUrl(game.referenceUrl), `${game.key}: timePolicy entries require a valid HTTPS referenceUrl`);
@@ -89,8 +97,13 @@ test('active API games stay aligned with BANNER_GAMES and Game presets with vali
         assert.ok(preset.abbreviation, 'Every preset game needs an abbreviation');
         assert.equal(presetAbbreviations.has(preset.abbreviation), false, `Duplicate preset abbreviation: ${preset.abbreviation}`);
         presetAbbreviations.add(preset.abbreviation);
-        assert.ok(Number.isFinite(preset.capStamina) && preset.capStamina > 0, `${preset.abbreviation}: capStamina must be positive`);
-        assert.ok(Number.isFinite(preset.staminaPerMinute) && preset.staminaPerMinute > 0, `${preset.abbreviation}: staminaPerMinute must be positive`);
+        if (preset.capabilities?.stamina?.enabled === false) {
+            assert.equal(preset.capStamina ?? null, null);
+            assert.equal(preset.staminaPerMinute ?? null, null);
+        } else {
+            assert.ok(Number.isFinite(preset.capStamina) && preset.capStamina > 0, `${preset.abbreviation}: capStamina must be positive`);
+            assert.ok(Number.isFinite(preset.staminaPerMinute) && preset.staminaPerMinute > 0, `${preset.abbreviation}: staminaPerMinute must be positive`);
+        }
     }
 
     for (const apiGame of EVENT_GAMES) {
@@ -194,4 +207,71 @@ test('banner catalogue validation and validateBanners script enforce explicit of
     const { stdout } = await execFileAsync(process.execPath, ['scripts/validateBanners.js']);
     assert.match(stdout, /5 jogos e \d+ fases válidas\./);
     await assert.rejects(execFileAsync(process.execPath, ['scripts/validateBanners.js', 'UNKNOWN']));
+});
+
+test('regionalVariants helper normalizes locales, variants and stamina capability conversions', () => {
+    assert.equal(normalizeLocale(undefined), 'en-US');
+    assert.equal(normalizeLocale('  '), 'en-US');
+    assert.equal(normalizeLocale(' zh-CN '), 'zh-CN');
+    assert.equal(buildActivityUrl('ys'), 'https://starrailassistant.top/api/v1/activity/ys-en-US.json');
+    assert.equal(buildActivityUrl('ys', 'zh-CN'), 'https://starrailassistant.top/api/v1/activity/ys-zh-CN.json');
+    assert.equal(buildActivityUrl(null), null);
+
+    assert.equal(minutesPerUnitToStaminaPerMinute(6), 1 / 6);
+    assert.equal(staminaPerMinuteToMinutesPerUnit(1 / 6), 6);
+    assert.equal(minutesPerUnitToStaminaPerMinute(null), null);
+    assert.equal(staminaPerMinuteToMinutesPerUnit(undefined), null);
+    assert.throws(() => minutesPerUnitToStaminaPerMinute(0), RangeError);
+    assert.throws(() => staminaPerMinuteToMinutesPerUnit(-1), RangeError);
+
+    const legacyStamina = normalizeStaminaCapability(undefined, { capStamina: 240, staminaPerMinute: 1 / 6 });
+    assert.deepEqual(legacyStamina, {
+        enabled: true,
+        cap: 240,
+        minutesPerUnit: 6,
+        staminaPerMinute: 1 / 6,
+        label: 'Resina',
+    });
+
+    const explicitStamina = normalizeStaminaCapability({
+        stamina: { enabled: true, cap: 240, minutesPerUnit: 6, label: 'Waveplates' },
+    });
+    assert.deepEqual(explicitStamina, {
+        enabled: true,
+        cap: 240,
+        minutesPerUnit: 6,
+        staminaPerMinute: 1 / 6,
+        label: 'Waveplates',
+    });
+
+    const disabledStamina = normalizeStaminaCapability(
+        { stamina: { enabled: false, cap: 240, minutesPerUnit: 6 } },
+        { capStamina: 240, staminaPerMinute: 1 / 6 },
+    );
+    assert.deepEqual(disabledStamina, {
+        enabled: false,
+        cap: null,
+        minutesPerUnit: null,
+        staminaPerMinute: null,
+        label: 'Resina',
+    });
+
+    const planned = normalizeCatalogVariant({
+        key: 'example',
+        name: 'Example',
+        abbreviation: 'EX',
+        source: 'starrailassistant-example',
+        apiKey: 'ex',
+        locale: 'ja-JP',
+        status: 'planned',
+        capabilities: { stamina: { enabled: false } },
+    });
+    assert.equal(planned.status, 'planned');
+    assert.equal(planned.locale, 'ja-JP');
+    assert.equal(planned.url, 'https://starrailassistant.top/api/v1/activity/ex-ja-JP.json');
+    assert.equal(planned.cleanupExpired, true);
+    assert.equal(planned.capabilities.stamina.enabled, false);
+    assert.equal(isActiveCatalogVariant(planned), false);
+    assert.equal(isActiveCatalogVariant({ key: 'active-game', apiKey: 'ag' }), true);
+    assert.throws(() => normalizeCatalogVariant({ key: 'bad', status: 'archived' }), RangeError);
 });
