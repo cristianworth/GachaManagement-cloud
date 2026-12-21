@@ -78,7 +78,8 @@ Atualmente coexistem **dois padrões visuais** no projeto:
    - Na etapa de implementação, substituir o `img/favicon.ico` legado (~1,51 MiB) por um `.ico` compacto (16×16 e 32×32) e adicionar `img/apple-touch-icon.png` (180×180), sempre com caminhos relativos sem `/` inicial em `index.html`.
 2. **Biblioteca própria mínima de ícones SVG inline (sem dependências externas):**
    - Preservar a stack HTML/CSS/JS pura sem adicionar frameworks ou pacotes de ícones.
-   - Centralizar os SVGs das 5 ações principais (`save`/`check`, `edit`/`pencil`, `delete`/`trash`, `ignore`/`ban`, `refresh`, `back`/`arrow-left`, `prev`/`chevron-left`, `next`/`chevron-right`) em um helper leve em `js/ui/` (ou marcação equivalente nos controles estáticos do `index.html`), todos com `viewBox="0 0 24 24"` e `aria-hidden="true"`.
+   - Centralizar os SVGs das ações principais (`save`/`check`, `edit`/`pencil`, `delete`/`trash`, `ignore`/`ban`, `refresh`, `back`/`arrow-left`, `prev`/`chevron-left`, `next`/`chevron-right`) no helper leve `js/utils/actionIconsMap.js` (ou marcação equivalente nos controles estáticos do `index.html`), todos com `viewBox="0 0 24 24"` e `aria-hidden="true"`.
+   - O ícone de favoritar (`★` / `☆` em `#favorite-task-${id}`) permanece intencionalmente fora de `ACTION_ICONS` por possuir estado preenchido e alternância semântica com `aria-pressed`, fora do padrão `fill="none"` das ações de traço único.
 3. **Compatibilidade com rotas e builds estáticos:**
    - Qualquer asset referenciado via HTML usa caminho relativo (`img/...`); qualquer asset montado via JS usa `${Router.BASE_PATH}/img/...` ou `new URL('../../img/...', import.meta.url)` (como em `js/ui/eventCover.js`).
 
@@ -87,6 +88,6 @@ Atualmente coexistem **dois padrões visuais** no projeto:
 ## 5. Plano de Padronização (Próxima Etapa)
 
 1. **Assets de favicon:** substituir `img/favicon.ico` por versão otimizada (< 20 KB), gerar `img/apple-touch-icon.png` (180×180) a partir de `img/brand-lotus.svg` e declarar ambos em `index.html` com caminhos relativos.
-2. **Helper de ícones de ação:** criar módulo pequeno de ícones SVG em `js/ui/` e aplicar nos botões de `gameUI.js`, `taskUI.js`, `eventReviewUI.js` e `index.html` (cobrindo salvar, editar, excluir, ignorar, atualizar e navegar).
+2. **Helper de ícones de ação:** adotar o módulo de ícones SVG em `js/utils/actionIconsMap.js` e aplicar nos botões de `gameUI.js`, `taskUI.js`, `eventReviewUI.js` e `index.html` (cobrindo salvar, editar, excluir, ignorar, atualizar e navegar).
 3. **Acessibilidade e CSS responsivo:** envolver as setas de `#backToTasksFromEventsBtn` e `#backToEventGamesBtn` em `<span class="button-icon" aria-hidden="true">`, alinhar `.button-icon svg` com `inline-flex`, e ajustar `.agenda-month-nav button` para `min-height: 42px; min-width: 42px` em `@media(max-width:720px)`.
 4. **Validação:** manter e expandir `tests/iconsFaviconAudit.test.mjs` para verificar os novos assets, ausência de glifos Unicode legados nos botões de ação e preservação dos contratos de caminho relativo do GitHub Pages.

@@ -166,4 +166,30 @@ test('actionIconsMap provides standardized inline SVGs for all canonical actions
     assert.equal(hasActionIcon('unknown-icon'), false);
     assert.equal(resolveActionIconKey(''), null);
     assert.equal(getActionIconSvg('unknown-icon'), null);
+
+    // Non-string inputs and prototype keys
+    for (const invalidName of [null, undefined, 123, 'toString', 'constructor', '__proto__']) {
+        assert.equal(resolveActionIconKey(invalidName), null);
+        assert.equal(hasActionIcon(invalidName), false);
+        assert.equal(getActionIconSvg(invalidName), null);
+    }
+
+    // options = null safely falls back to defaults
+    assert.equal(getActionIconSvg('save', null), getActionIconSvg('save'));
+
+    // Double quotes in className are escaped and blank className is omitted
+    const quotedClassMarkup = getActionIconSvg('save', { className: '  btn "primary"  ' });
+    assert.ok(quotedClassMarkup?.includes('class="btn &quot;primary&quot;"'));
+    const quotedClassSvg = new JSDOM(quotedClassMarkup).window.document.querySelector('svg');
+    assert.equal(quotedClassSvg?.getAttribute('class'), 'btn "primary"');
+
+    const blankClassSvg = new JSDOM(getActionIconSvg('save', { className: '   ' })).window.document.querySelector('svg');
+    assert.equal(blankClassSvg?.hasAttribute('class'), false);
+
+    // Invalid size values do not emit width/height attributes
+    for (const invalidSize of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+        const svg = new JSDOM(getActionIconSvg('save', { size: invalidSize })).window.document.querySelector('svg');
+        assert.equal(svg?.hasAttribute('width'), false);
+        assert.equal(svg?.hasAttribute('height'), false);
+    }
 });
