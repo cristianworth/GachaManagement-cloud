@@ -40,10 +40,19 @@ export function normalizeLocale(locale) {
  * @returns {string | null}
  */
 export function buildActivityUrl(apiKey, locale = DEFAULT_LOCALE) {
-    if (typeof apiKey !== 'string' || !apiKey.trim()) {
+    if (typeof apiKey !== 'string') {
         return null;
     }
-    return `https://starrailassistant.top/api/v1/activity/${apiKey.trim()}-${normalizeLocale(locale)}.json`;
+    const trimmedKey = apiKey.trim();
+    if (!trimmedKey || /[\s/?#]/.test(trimmedKey)) {
+        return null;
+    }
+    const normalizedLocale = normalizeLocale(locale);
+    if (/[\s/?#]/.test(normalizedLocale)) {
+        return null;
+    }
+    const candidate = `https://starrailassistant.top/api/v1/activity/${trimmedKey}-${normalizedLocale}.json`;
+    return isStrictHttpsUrl(candidate) ? candidate : null;
 }
 
 /**
@@ -91,9 +100,10 @@ function normalizePositiveFinite(value, fieldName) {
  * Preserves backward compatibility when `capabilities.stamina` is omitted.
  * @param {object | undefined} capabilities
  * @param {{ capStamina?: number | null, staminaPerMinute?: number | null }} [legacy]
+ * @param {{ requireComplete?: boolean }} [options]
  * @returns {{ enabled: boolean, cap: number | null, minutesPerUnit: number | null, staminaPerMinute: number | null, label: string }}
  */
-export function normalizeStaminaCapability(capabilities, legacy = {}) {
+export function normalizeStaminaCapability(capabilities, legacy = {}, options = {}) {
     const raw = capabilities?.stamina;
     const enabled = raw?.enabled !== false;
     const label = typeof raw?.label === 'string' && raw.label.trim()
@@ -112,7 +122,8 @@ export function normalizeStaminaCapability(capabilities, legacy = {}) {
 
     const cap = normalizePositiveFinite(raw?.cap ?? legacy.capStamina ?? null, 'cap');
     const rawMinutesPerUnit = raw?.minutesPerUnit ?? null;
-    const rawStaminaPerMinute = raw?.staminaPerMinute ?? legacy.staminaPerMinute ?? null;
+    const explicitStaminaPerMinute = raw?.staminaPerMinute ?? null;
+    const legacyStaminaPerMinute = legacy.staminaPerMinute ?? null;
 
     let minutesPerUnit = null;
     let staminaPerMinute = null;
@@ -120,9 +131,24 @@ export function normalizeStaminaCapability(capabilities, legacy = {}) {
     if (rawMinutesPerUnit !== null && rawMinutesPerUnit !== undefined) {
         minutesPerUnit = normalizePositiveFinite(rawMinutesPerUnit, 'minutesPerUnit');
         staminaPerMinute = minutesPerUnitToStaminaPerMinute(minutesPerUnit);
-    } else if (rawStaminaPerMinute !== null && rawStaminaPerMinute !== undefined) {
-        staminaPerMinute = normalizePositiveFinite(rawStaminaPerMinute, 'staminaPerMinute');
-        minutesPerUnit = staminaPerMinuteToMinutesPerUnit(staminaPerMinute);
+
+        if (explicitStaminaPerMinute !== null && explicitStaminaPerMinute !== undefined) {
+            const normalizedExplicitRate = normalizePositiveFinite(explicitStaminaPerMinute, 'staminaPerMinute');
+            if (Math.abs(minutesPerUnit * normalizedExplicitRate - 1) > 1e-9) {
+                throw new RangeError('Conflicting minutesPerUnit and staminaPerMinute values');
+            }
+        }
+    } else {
+        const rawStaminaPerMinute = explicitStaminaPerMinute ?? legacyStaminaPerMinute;
+        if (rawStaminaPerMinute !== null && rawStaminaPerMinute !== undefined) {
+            staminaPerMinute = normalizePositiveFinite(rawStaminaPerMinute, 'staminaPerMinute');
+            minutesPerUnit = staminaPerMinuteToMinutesPerUnit(staminaPerMinute);
+        }
+    }
+
+    const requireComplete = Boolean(options?.requireComplete) || raw?.enabled === true;
+    if (requireComplete && (cap === null || minutesPerUnit === null)) {
+        throw new RangeError('Enabled stamina capability requires positive finite cap and regeneration rate');
     }
 
     return {
@@ -140,7 +166,7 @@ export function normalizeStaminaCapability(capabilities, legacy = {}) {
  * @returns {object}
  */
 export function normalizeCatalogVariant(entry) {
-    if (!entry || typeof entry !== 'object') {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
         throw new TypeError('Catalog entry must be an object');
     }
 
@@ -150,7 +176,24 @@ export function normalizeCatalogVariant(entry) {
     }
 
     const locale = normalizeLocale(entry.locale);
-    const url = entry.url ?? buildActivityUrl(entry.apiKey, locale);
+    let url = null;
+    if (entry.url !== undefined && entry.url !== null) {
+        if (!isStrictHttpsUrl(entry.url)) {
+            throw new RangeError('Catalog entry url must be a strict HTTPS URL');
+        }
+        url = entry.url;
+    } else {
+        url = buildActivityUrl(entry.apiKey, locale);
+    }
+
+    if (status === 'active' && !isStrictHttpsUrl(url)) {
+        throw new RangeError('Active catalog entries require a valid strict HTTPS url or apiKey');
+    }
+
+    const referenceUrl = entry.referenceUrl ?? null;
+    if (referenceUrl !== null && !isStrictHttpsUrl(referenceUrl)) {
+        throw new RangeError('Catalog entry referenceUrl must be a strict HTTPS URL');
+    }
 
     return {
         ...entry,
@@ -162,7 +205,7 @@ export function normalizeCatalogVariant(entry) {
         serverOffset: entry.serverOffset ?? null,
         dailyReset: entry.dailyReset ?? null,
         timePolicy: entry.timePolicy ?? null,
-        referenceUrl: entry.referenceUrl ?? null,
+        referenceUrl,
         capabilities: {
             ...(entry.capabilities ?? {}),
             stamina: normalizeStaminaCapability(entry.capabilities, entry),
