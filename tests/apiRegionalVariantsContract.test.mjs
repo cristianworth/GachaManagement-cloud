@@ -210,12 +210,27 @@ test('banner catalogue validation and validateBanners script enforce explicit of
 });
 
 test('regionalVariants helper normalizes locales, variants and stamina capability conversions', () => {
+    assert.equal(isStrictHttpsUrl('https://starrailassistant.top/api/v1/activity/ys-en-US.json'), true);
+    assert.equal(isStrictHttpsUrl('http://starrailassistant.top/api/v1/activity/ys-en-US.json'), false);
+    assert.equal(isStrictHttpsUrl('https://starrailassistant.top/api/v1/activity/ys en-US.json'), false);
+    assert.equal(isStrictHttpsUrl(' https://starrailassistant.top/api/v1/activity/ys-en-US.json'), false);
+    assert.equal(isStrictHttpsUrl('https://user:pass@starrailassistant.top/api/v1/activity/ys-en-US.json'), false);
+    assert.equal(isStrictHttpsUrl(''), false);
+    assert.equal(isStrictHttpsUrl(null), false);
+    assert.equal(isStrictHttpsUrl(undefined), false);
+    assert.equal(isStrictHttpsUrl(123), false);
+
     assert.equal(normalizeLocale(undefined), 'en-US');
     assert.equal(normalizeLocale('  '), 'en-US');
     assert.equal(normalizeLocale(' zh-CN '), 'zh-CN');
     assert.equal(buildActivityUrl('ys'), 'https://starrailassistant.top/api/v1/activity/ys-en-US.json');
     assert.equal(buildActivityUrl('ys', 'zh-CN'), 'https://starrailassistant.top/api/v1/activity/ys-zh-CN.json');
     assert.equal(buildActivityUrl(null), null);
+    assert.equal(buildActivityUrl(''), null);
+    assert.equal(buildActivityUrl('ys/bad'), null);
+    assert.equal(buildActivityUrl('ys bad'), null);
+    assert.equal(buildActivityUrl('ys', 'en US'), null);
+    assert.equal(buildActivityUrl('ys', 'en/US'), null);
 
     assert.equal(minutesPerUnitToStaminaPerMinute(6), 1 / 6);
     assert.equal(staminaPerMinuteToMinutesPerUnit(1 / 6), 6);
@@ -244,6 +259,35 @@ test('regionalVariants helper normalizes locales, variants and stamina capabilit
         label: 'Waveplates',
     });
 
+    const consistentRates = normalizeStaminaCapability({
+        stamina: { enabled: true, cap: 240, minutesPerUnit: 6, staminaPerMinute: 1 / 6 },
+    });
+    assert.equal(consistentRates.minutesPerUnit, 6);
+    assert.equal(consistentRates.staminaPerMinute, 1 / 6);
+
+    const minutesPerUnitPrecedence = normalizeStaminaCapability(
+        { stamina: { enabled: true, cap: 240, minutesPerUnit: 6 } },
+        { capStamina: 160, staminaPerMinute: 1 / 8 },
+    );
+    assert.equal(minutesPerUnitPrecedence.cap, 240);
+    assert.equal(minutesPerUnitPrecedence.minutesPerUnit, 6);
+    assert.equal(minutesPerUnitPrecedence.staminaPerMinute, 1 / 6);
+
+    assert.throws(
+        () => normalizeStaminaCapability({ stamina: { enabled: true, cap: 240, minutesPerUnit: 6, staminaPerMinute: 1 / 8 } }),
+        RangeError,
+    );
+    assert.throws(() => normalizeStaminaCapability({ stamina: { enabled: true } }), RangeError);
+    assert.throws(() => normalizeStaminaCapability({ stamina: { enabled: true, cap: 240 } }), RangeError);
+    assert.throws(() => normalizeStaminaCapability({ stamina: { enabled: true, minutesPerUnit: 6 } }), RangeError);
+    assert.throws(() => normalizeStaminaCapability(undefined, {}, { requireComplete: true }), RangeError);
+
+    for (const invalidNumber of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+        assert.throws(() => normalizeStaminaCapability({ stamina: { enabled: true, cap: invalidNumber, minutesPerUnit: 6 } }), RangeError);
+        assert.throws(() => normalizeStaminaCapability({ stamina: { enabled: true, cap: 240, minutesPerUnit: invalidNumber } }), RangeError);
+        assert.throws(() => normalizeStaminaCapability({ stamina: { enabled: true, cap: 240, staminaPerMinute: invalidNumber } }), RangeError);
+    }
+
     const disabledStamina = normalizeStaminaCapability(
         { stamina: { enabled: false, cap: 240, minutesPerUnit: 6 } },
         { capStamina: 240, staminaPerMinute: 1 / 6 },
@@ -256,7 +300,7 @@ test('regionalVariants helper normalizes locales, variants and stamina capabilit
         label: 'Resina',
     });
 
-    const planned = normalizeCatalogVariant({
+    const plannedInput = {
         key: 'example',
         name: 'Example',
         abbreviation: 'EX',
@@ -265,13 +309,28 @@ test('regionalVariants helper normalizes locales, variants and stamina capabilit
         locale: 'ja-JP',
         status: 'planned',
         capabilities: { stamina: { enabled: false } },
-    });
+    };
+    const plannedSnapshot = structuredClone(plannedInput);
+    const planned = normalizeCatalogVariant(plannedInput);
+    assert.deepEqual(plannedInput, plannedSnapshot);
+    assert.notEqual(planned.capabilities, plannedInput.capabilities);
     assert.equal(planned.status, 'planned');
     assert.equal(planned.locale, 'ja-JP');
     assert.equal(planned.url, 'https://starrailassistant.top/api/v1/activity/ex-ja-JP.json');
     assert.equal(planned.cleanupExpired, true);
     assert.equal(planned.capabilities.stamina.enabled, false);
     assert.equal(isActiveCatalogVariant(planned), false);
+    assert.equal(isActiveCatalogVariant({ key: 'disabled-game', status: 'disabled' }), false);
     assert.equal(isActiveCatalogVariant({ key: 'active-game', apiKey: 'ag' }), true);
+
+    assert.equal(normalizeCatalogVariant({ key: 'planned-no-url', status: 'planned' }).url, null);
+    assert.throws(() => normalizeCatalogVariant(null), TypeError);
+    assert.throws(() => normalizeCatalogVariant(undefined), TypeError);
+    assert.throws(() => normalizeCatalogVariant('invalid'), TypeError);
+    assert.throws(() => normalizeCatalogVariant([]), TypeError);
     assert.throws(() => normalizeCatalogVariant({ key: 'bad', status: 'archived' }), RangeError);
+    assert.throws(() => normalizeCatalogVariant({ key: 'bad-url', apiKey: 'ag', url: '' }), RangeError);
+    assert.throws(() => normalizeCatalogVariant({ key: 'bad-url', apiKey: 'ag', url: 'http://example.com/feed.json' }), RangeError);
+    assert.throws(() => normalizeCatalogVariant({ key: 'active-no-url', status: 'active' }), RangeError);
+    assert.throws(() => normalizeCatalogVariant({ key: 'bad-ref', apiKey: 'ag', referenceUrl: '' }), RangeError);
 });
