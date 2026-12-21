@@ -67,12 +67,14 @@ export function getActionIconSvg(name, options = {}) {
     const key = resolveActionIconKey(name);
     if (!key) return null;
 
+    const opts = options ?? {};
     const attrs = [];
-    if (typeof options.className === 'string' && options.className.trim()) {
-        attrs.push(`class="${options.className.trim()}"`);
+    if (typeof opts.className === 'string' && opts.className.trim()) {
+        const escapedClassName = opts.className.trim().replace(/"/g, '&quot;');
+        attrs.push(`class="${escapedClassName}"`);
     }
-    if (Number.isFinite(options.size) && options.size > 0) {
-        const size = String(options.size);
+    if (Number.isFinite(opts.size) && opts.size > 0) {
+        const size = String(opts.size);
         attrs.push(`width="${size}"`, `height="${size}"`);
     }
     for (const [attr, value] of Object.entries(ACTION_ICON_ATTRIBUTES)) {
