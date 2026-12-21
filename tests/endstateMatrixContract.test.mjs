@@ -7,6 +7,7 @@ import {
     normalizeAnchorToUtc,
     normalizeEndstateMatrixEntries,
     normalizeEndstateMatrixEntry,
+    normalizeProvenance,
 } from '../js/utils/endstateMatrixNormalizer.js';
 
 const ACTIVE_CLOCK = '2026-11-10T19:59:59.999Z';
@@ -240,6 +241,8 @@ test('Endstate Matrix normalizer converts UTC+8 global and UTC-5 America anchors
     assert.throws(() => normalizeAnchorToUtc('2026-11-10 15:00:00', 'America/New_York'), /Unsupported or ambiguous/);
     assert.throws(() => normalizeAnchorToUtc('2026-11-10 15:00:00'), /timezone_base is required/);
     assert.throws(() => normalizeAnchorToUtc('2026-02-30 04:00:00', 'UTC+8'), /Impossible calendar date/);
+    assert.throws(() => normalizeAnchorToUtc('2026-02-30T15:00:00Z'), /Impossible calendar date/);
+    assert.throws(() => normalizeAnchorToUtc('2026-02-30T15:00:00-05:00'), /Impossible calendar date/);
 });
 
 test('Endstate Matrix normalizer enforces ADR catalogue invariants, provenance, and deterministic sorting', () => {
@@ -296,6 +299,32 @@ test('Endstate Matrix normalizer enforces ADR catalogue invariants, provenance, 
         normalized[0],
         { ...normalized[0] },
     ]), /Duplicate calendar_key/);
+
+    assert.throws(() => normalizeProvenance(null), /provenance must be an object/);
+    assert.throws(() => normalizeProvenance([]), /provenance must be an object/);
+    assert.throws(() => normalizeProvenance({
+        source_url: 'ftp://example.com/endstate',
+        timezone_base: 'UTC+8',
+        verified_at: '2026-11-12',
+    }), /must use http\(s\)/);
+    assert.throws(() => normalizeProvenance({
+        source_url: 'https://game8.co/games/Wuthering-Waves/archives/572518',
+        timezone_base: 'UTC+8',
+        verified_at: '2026-02-30',
+    }), /Impossible calendar date/);
+    assert.throws(() => normalizeProvenance({
+        source_url: 'https://game8.co/games/Wuthering-Waves/archives/572518',
+        timezone_base: 'UTC+8',
+        verified_at: 'Nov 12, 2026',
+    }), /valid ISO date or timestamp/);
+    assert.equal(
+        normalizeProvenance({
+            source_url: 'https://game8.co/games/Wuthering-Waves/archives/572518',
+            timezone_base: 'UTC+8',
+            verified_at: '2026-11-12T10:00:00Z',
+        }).verified_at,
+        '2026-11-12T10:00:00Z',
+    );
 });
 
 test('Endstate Matrix divergence detector flags expired phases and version mismatches for review', () => {
@@ -337,5 +366,48 @@ test('Endstate Matrix divergence detector flags expired phases and version misma
             active_calendar_key: '3.7',
             discovered_version: '3.8',
         },
+    );
+
+    assert.deepEqual(
+        detectEndstateMatrixDivergence({
+            activeEntry: null,
+            discoveryPayload: {},
+            now: ACTIVE_CLOCK,
+        }),
+        {
+            needs_review: true,
+            is_expired: true,
+            version_mismatch: false,
+            active_calendar_key: null,
+            discovered_version: null,
+        },
+    );
+
+    assert.deepEqual(
+        detectEndstateMatrixDivergence({
+            activeEntry,
+            discoveryPayload: null,
+            now: ACTIVE_CLOCK,
+        }),
+        {
+            needs_review: false,
+            is_expired: false,
+            version_mismatch: false,
+            active_calendar_key: '3.7',
+            discovered_version: null,
+        },
+    );
+
+    assert.throws(
+        () => detectEndstateMatrixDivergence({ activeEntry, discoveryPayload: { version: '3.7' }, now: undefined }),
+        TypeError,
+    );
+    assert.throws(
+        () => detectEndstateMatrixDivergence({ activeEntry, discoveryPayload: { version: '3.7' }, now: null }),
+        TypeError,
+    );
+    assert.throws(
+        () => detectEndstateMatrixDivergence({ activeEntry, discoveryPayload: { version: '3.7' }, now: 'not-a-date' }),
+        RangeError,
     );
 });

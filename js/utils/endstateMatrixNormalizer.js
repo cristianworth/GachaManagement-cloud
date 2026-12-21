@@ -9,8 +9,24 @@ const ALLOWED_TIMEZONE_OFFSETS = Object.freeze({
 });
 
 const NAIVE_DATETIME_RE = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/;
-const EXPLICIT_OFFSET_DATETIME_RE = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?)(Z|[+-]\d{2}:\d{2})$/;
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const EXPLICIT_OFFSET_DATETIME_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?(Z|[+-]\d{2}:\d{2})$/;
+const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function assertValidCalendarFields(year, month, day, hour, minute, second, fieldName, rawInput) {
+    // Validate calendar fields against UTC rollover (e.g. Feb 30 or month 13).
+    const probe = new Date(Date.UTC(year, month - 1, day, hour, minute, second, 0));
+    if (
+        probe.getUTCFullYear() !== year
+        || probe.getUTCMonth() !== month - 1
+        || probe.getUTCDate() !== day
+        || probe.getUTCHours() !== hour
+        || probe.getUTCMinutes() !== minute
+        || probe.getUTCSeconds() !== second
+    ) {
+        throw new RangeError(`Impossible calendar date/time in ${fieldName}: "${rawInput}"`);
+    }
+    return probe;
+}
 
 /**
  * Resolves a fixed timezone base to its offset in minutes.
@@ -42,6 +58,16 @@ export function normalizeAnchorToUtc(anchorInput, timezoneBase = null) {
 
     const explicitMatch = EXPLICIT_OFFSET_DATETIME_RE.exec(raw);
     if (explicitMatch) {
+        assertValidCalendarFields(
+            Number(explicitMatch[1]),
+            Number(explicitMatch[2]),
+            Number(explicitMatch[3]),
+            Number(explicitMatch[4]),
+            Number(explicitMatch[5]),
+            Number(explicitMatch[6] ?? '0'),
+            'anchor_at',
+            anchorInput,
+        );
         const parsed = new Date(raw);
         if (Number.isNaN(parsed.getTime())) {
             throw new RangeError(`Invalid anchor_at timestamp: "${anchorInput}"`);
@@ -58,25 +84,16 @@ export function normalizeAnchorToUtc(anchorInput, timezoneBase = null) {
     }
 
     const offsetMinutes = resolveFixedTimezoneOffsetMinutes(timezoneBase);
-    const year = Number(naiveMatch[1]);
-    const month = Number(naiveMatch[2]);
-    const day = Number(naiveMatch[3]);
-    const hour = Number(naiveMatch[4]);
-    const minute = Number(naiveMatch[5]);
-    const second = Number(naiveMatch[6] ?? '0');
-
-    // Validate calendar fields against UTC rollover (e.g. Feb 30 or month 13).
-    const probe = new Date(Date.UTC(year, month - 1, day, hour, minute, second, 0));
-    if (
-        probe.getUTCFullYear() !== year
-        || probe.getUTCMonth() !== month - 1
-        || probe.getUTCDate() !== day
-        || probe.getUTCHours() !== hour
-        || probe.getUTCMinutes() !== minute
-        || probe.getUTCSeconds() !== second
-    ) {
-        throw new RangeError(`Impossible calendar date/time in anchor_at: "${anchorInput}"`);
-    }
+    const probe = assertValidCalendarFields(
+        Number(naiveMatch[1]),
+        Number(naiveMatch[2]),
+        Number(naiveMatch[3]),
+        Number(naiveMatch[4]),
+        Number(naiveMatch[5]),
+        Number(naiveMatch[6] ?? '0'),
+        'anchor_at',
+        anchorInput,
+    );
 
     const utcMs = probe.getTime() - offsetMinutes * 60_000;
     return new Date(utcMs).toISOString();
@@ -108,7 +125,34 @@ export function normalizeProvenance(provenance) {
     resolveFixedTimezoneOffsetMinutes(timezoneBase);
 
     const verifiedAt = typeof provenance.verified_at === 'string' ? provenance.verified_at.trim() : '';
-    if (!verifiedAt || (!ISO_DATE_RE.test(verifiedAt) && Number.isNaN(Date.parse(verifiedAt)))) {
+    const isoDateMatch = ISO_DATE_RE.exec(verifiedAt);
+    const isoDatetimeMatch = EXPLICIT_OFFSET_DATETIME_RE.exec(verifiedAt);
+    if (isoDateMatch) {
+        assertValidCalendarFields(
+            Number(isoDateMatch[1]),
+            Number(isoDateMatch[2]),
+            Number(isoDateMatch[3]),
+            0,
+            0,
+            0,
+            'provenance.verified_at',
+            verifiedAt,
+        );
+    } else if (isoDatetimeMatch) {
+        assertValidCalendarFields(
+            Number(isoDatetimeMatch[1]),
+            Number(isoDatetimeMatch[2]),
+            Number(isoDatetimeMatch[3]),
+            Number(isoDatetimeMatch[4]),
+            Number(isoDatetimeMatch[5]),
+            Number(isoDatetimeMatch[6] ?? '0'),
+            'provenance.verified_at',
+            verifiedAt,
+        );
+        if (Number.isNaN(new Date(verifiedAt).getTime())) {
+            throw new RangeError(`provenance.verified_at must be a valid ISO date or timestamp: "${verifiedAt}"`);
+        }
+    } else {
         throw new RangeError(`provenance.verified_at must be a valid ISO date or timestamp: "${verifiedAt}"`);
     }
 
@@ -187,16 +231,33 @@ export function normalizeEndstateMatrixEntries(entries) {
     return normalized;
 }
 
+function normalizeNowToUtc(now) {
+    if (now === null || now === undefined) {
+        throw new TypeError('now must be a valid Date, timestamp, or ISO string');
+    }
+    if (typeof now === 'string') {
+        return normalizeAnchorToUtc(now, 'UTC');
+    }
+    if (now instanceof Date || typeof now === 'number') {
+        if (typeof now === 'number' && !Number.isFinite(now)) {
+            throw new RangeError(`Invalid now timestamp: "${now}"`);
+        }
+        const parsed = new Date(now);
+        if (Number.isNaN(parsed.getTime())) {
+            throw new RangeError('Invalid now Date');
+        }
+        return parsed.toISOString();
+    }
+    throw new TypeError('now must be a valid Date, timestamp, or ISO string');
+}
+
 /**
  * Compares the active catalogued phase against an auxiliary discovery payload
  * (such as ww-en-US.json) to flag expired phases or version divergence for human review.
  * Never auto-promotes or invents a new anchor_at.
  */
 export function detectEndstateMatrixDivergence({ activeEntry, discoveryPayload, now }) {
-    const nowIso = normalizeAnchorToUtc(
-        typeof now === 'string' ? now : new Date(now).toISOString(),
-        'UTC',
-    );
+    const nowIso = normalizeNowToUtc(now);
     const normalizedActive = activeEntry ? normalizeEndstateMatrixEntry(activeEntry) : null;
     const isExpired = !normalizedActive || normalizedActive.anchor_at <= nowIso;
 
