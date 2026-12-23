@@ -146,7 +146,7 @@ export function normalizeStaminaCapability(capabilities, legacy = {}, options = 
         }
     }
 
-    const requireComplete = Boolean(options?.requireComplete) || raw?.enabled === true;
+    const requireComplete = Boolean(options?.requireComplete) || raw != null;
     if (requireComplete && (cap === null || minutesPerUnit === null)) {
         throw new RangeError('Enabled stamina capability requires positive finite cap and regeneration rate');
     }
@@ -184,6 +184,9 @@ export function normalizeCatalogVariant(entry) {
         url = entry.url;
     } else {
         url = buildActivityUrl(entry.apiKey, locale);
+        if (entry.apiKey != null && !url) {
+            throw new RangeError('Catalog entry apiKey must produce a valid strict HTTPS URL');
+        }
     }
 
     if (status === 'active' && !isStrictHttpsUrl(url)) {

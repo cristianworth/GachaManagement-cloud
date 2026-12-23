@@ -280,6 +280,10 @@ test('regionalVariants helper normalizes locales, variants and stamina capabilit
     assert.throws(() => normalizeStaminaCapability({ stamina: { enabled: true } }), RangeError);
     assert.throws(() => normalizeStaminaCapability({ stamina: { enabled: true, cap: 240 } }), RangeError);
     assert.throws(() => normalizeStaminaCapability({ stamina: { enabled: true, minutesPerUnit: 6 } }), RangeError);
+    assert.throws(() => normalizeStaminaCapability({ stamina: { cap: 240 } }), RangeError);
+    assert.throws(() => normalizeStaminaCapability({ stamina: { minutesPerUnit: 6 } }), RangeError);
+    assert.equal(normalizeStaminaCapability({ stamina: { cap: 240, minutesPerUnit: 6 } }).enabled, true);
+    assert.equal(normalizeStaminaCapability(undefined).minutesPerUnit, null);
     assert.throws(() => normalizeStaminaCapability(undefined, {}, { requireComplete: true }), RangeError);
 
     for (const invalidNumber of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
@@ -324,6 +328,9 @@ test('regionalVariants helper normalizes locales, variants and stamina capabilit
     assert.equal(isActiveCatalogVariant({ key: 'active-game', apiKey: 'ag' }), true);
 
     assert.equal(normalizeCatalogVariant({ key: 'planned-no-url', status: 'planned' }).url, null);
+    for (const apiKey of ['bad/key', 'bad key', '']) {
+        assert.throws(() => normalizeCatalogVariant({ status: 'planned', apiKey }), RangeError);
+    }
     assert.throws(() => normalizeCatalogVariant(null), TypeError);
     assert.throws(() => normalizeCatalogVariant(undefined), TypeError);
     assert.throws(() => normalizeCatalogVariant('invalid'), TypeError);
