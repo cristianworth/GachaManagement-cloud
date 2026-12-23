@@ -13,6 +13,10 @@ const EXPLICIT_OFFSET_DATETIME_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?:
 const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 function assertValidCalendarFields(year, month, day, hour, minute, second, fieldName, rawInput) {
+    // Four-digit calendar inputs support years 0100–9999; Date.UTC remaps 0000–0099.
+    if (year < 100) {
+        throw new RangeError(`Unsupported year in ${fieldName}: "${rawInput}" (minimum 0100)`);
+    }
     // Validate calendar fields against UTC rollover (e.g. Feb 30 or month 13).
     const probe = new Date(Date.UTC(year, month - 1, day, hour, minute, second, 0));
     if (

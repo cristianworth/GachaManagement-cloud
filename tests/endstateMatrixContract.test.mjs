@@ -245,6 +245,25 @@ test('Endstate Matrix normalizer converts UTC+8 global and UTC-5 America anchors
     assert.throws(() => normalizeAnchorToUtc('2026-02-30T15:00:00-05:00'), /Impossible calendar date/);
 });
 
+test('Endstate Matrix calendar inputs reject years below 0100 explicitly', () => {
+    for (const year of ['0000', '0001', '0099']) {
+        for (const anchor of [`${year}-01-01 00:00:00`, `${year}-01-01T00:00:00Z`]) {
+            assert.throws(() => normalizeAnchorToUtc(anchor, 'UTC'), /Unsupported year.*minimum 0100/);
+            assert.throws(() => detectEndstateMatrixDivergence({ now: anchor }), /Unsupported year.*minimum 0100/);
+        }
+        for (const verified_at of [`${year}-01-01`, `${year}-01-01T00:00:00Z`]) {
+            assert.throws(() => normalizeProvenance({
+                source_url: 'https://example.com', timezone_base: 'UTC', verified_at,
+            }), /Unsupported year.*minimum 0100/);
+        }
+    }
+    assert.equal(normalizeAnchorToUtc('0100-01-01 00:00:00', 'UTC'), '0100-01-01T00:00:00.000Z');
+    assert.equal(normalizeAnchorToUtc('0100-01-01T00:00:00Z'), '0100-01-01T00:00:00.000Z');
+    assert.equal(normalizeProvenance({
+        source_url: 'https://example.com', timezone_base: 'UTC', verified_at: '0100-01-01',
+    }).verified_at, '0100-01-01');
+});
+
 test('Endstate Matrix normalizer enforces ADR catalogue invariants, provenance, and deterministic sorting', () => {
     const normalized = normalizeEndstateMatrixEntries([
         {
@@ -410,4 +429,14 @@ test('Endstate Matrix divergence detector flags expired phases and version misma
         () => detectEndstateMatrixDivergence({ activeEntry, discoveryPayload: { version: '3.7' }, now: 'not-a-date' }),
         RangeError,
     );
+
+    for (const now of [new Date(ACTIVE_CLOCK), Date.parse(ACTIVE_CLOCK)]) {
+        assert.equal(detectEndstateMatrixDivergence({ activeEntry, now }).is_expired, false);
+    }
+    for (const now of [new Date(EXPIRED_CLOCK), Date.parse(EXPIRED_CLOCK)]) {
+        assert.equal(detectEndstateMatrixDivergence({ activeEntry, now }).is_expired, true);
+    }
+    for (const now of [new Date(NaN), NaN, Infinity, -Infinity]) {
+        assert.throws(() => detectEndstateMatrixDivergence({ activeEntry, now }), RangeError);
+    }
 });
