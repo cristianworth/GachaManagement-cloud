@@ -40,8 +40,12 @@ test('full design build retains every real page and DOM contract with an isolate
     new Function('document', 'window', 'Router', 'getSelectedProfileId', 'MutationObserver',
         shell.replace(/^import .*;\r?\n/gm, '').replace('export function initializeAppShell()', 'function initializeAppShell()') + '\ninitializeAppShell();')(
         ui.window.document, ui.window, router, () => 'cran', ui.window.MutationObserver);
-    assert.deepEqual(ids(ui.window.document).sort(), ids(before).sort(),
+    assert.deepEqual(ids(ui.window.document).sort(), [...ids(before), 'mainContent'].sort(),
         'Applying the new layout must neither drop nor duplicate an existing control');
+    const mainContent = ui.window.document.getElementById('mainContent');
+    assert.equal(mainContent.tagName, 'MAIN');
+    assert.equal(mainContent.getAttribute('tabindex'), '-1');
+    assert.equal(ui.window.document.querySelector('.skip-link').getAttribute('href'), '#mainContent');
     const pages = ui.window.document.querySelectorAll('.app-content > [data-page]');
     assert.equal(pages.length, before.querySelectorAll('[data-page]').length);
     const taskLink = ui.window.document.querySelector('[data-app-route="/tasks"]');

@@ -7,6 +7,7 @@ export function initializeAppShell() {
     const layout = document.createElement('div');
     layout.className = 'app-layout';
     layout.innerHTML = `
+        <a class="skip-link" href="#mainContent">Pular para o conteúdo</a>
         <aside class="app-sidebar">
             <a class="app-brand" href="/" aria-label="Gacha Management, Games">
                 <img class="app-brand-mark" src="${Router.BASE_PATH}/img/brand-lotus.svg" width="28" height="28" alt="" aria-hidden="true">
@@ -28,7 +29,7 @@ export function initializeAppShell() {
         </aside>
         <div class="app-main">
             <header class="app-topbar"></header>
-            <main class="app-content"></main>
+            <main class="app-content" id="mainContent" tabindex="-1"></main>
         </div>`;
     const content = layout.querySelector('.app-content');
     const version = document.querySelector('.version-badge');

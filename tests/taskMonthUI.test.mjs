@@ -39,7 +39,14 @@ test('Tasks opens in Month with shared filters, day actions and undated tasks', 
     days()[30].dispatchEvent(new dom.window.KeyboardEvent('keydown', {key:'ArrowLeft', bubbles:true,cancelable:true}));
     assert.equal(document.activeElement, days()[29]);
     assert.equal(days()[30].getAttribute('aria-pressed'), 'true');
+    document.activeElement.dispatchEvent(new dom.window.KeyboardEvent('keydown', {key:'Home', bubbles:true, cancelable:true}));
+    assert.equal(document.activeElement, days()[0]);
+    document.activeElement.dispatchEvent(new dom.window.KeyboardEvent('keydown', {key:'End', bubbles:true, cancelable:true}));
+    assert.equal(document.activeElement, days()[30]);
+    days()[30].setAttribute('aria-pressed', 'false');
+    days()[29].focus();
     document.activeElement.click();
+    assert.equal(days()[29].getAttribute('aria-pressed'), 'true');
     assert.equal(el('taskDayEmpty').hidden, false);
     assert.deepEqual(names('taskUndatedBody'), ['Undated']);
     assert.equal(el('taskUndated').open, true);

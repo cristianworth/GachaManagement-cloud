@@ -56,6 +56,8 @@ h1 { text-align: left; font-family: Georgia, 'Times New Roman', serif; font-weig
 h2 { font-size: 21px; font-weight: 600; }
 h3 { font-size: 18px; }
 .app-layout { display: grid; grid-template-columns: 180px minmax(0, 1fr); width:calc(100% - 96px); max-width:1240px; margin:32px auto; align-items:stretch; }
+.skip-link { position:fixed; top:-100px; left:16px; z-index:1000; padding:10px 14px; background:#fff; color:#183b50; }
+.skip-link:focus-visible { top:16px; outline:2px solid #183b50; outline-offset:2px; }
 .app-sidebar {
     display: flex; flex-direction: column; gap: 26px; padding: 30px 18px;
     background: #eff3fbdc; border: 1px solid #e2eaf2; border-radius:16px 0 0 16px;
@@ -248,7 +250,7 @@ td { text-align:left; }
 #gameListBody .list-actions > button { width:100%; height:38px; min-height:38px; padding:7px; box-sizing:border-box; white-space:nowrap; }
 .game-stamina-estimate { align-items:flex-start; margin:0; gap:3px; font-size:12px; }
 .game-stamina-estimate > output { font-weight:500; }
-.red-text { color:#95657b; }
+.red-text { color:#7a3f59; }
 .list-actions { grid-template-columns:repeat(2, auto); gap:8px; margin:0; justify-content:start; }
 .list-actions > button { width:auto; height:auto; min-height:36px; padding:7px 10px; font-size:12px; }
 .list-actions > .button-neutral { grid-column:1 / -1; justify-self:start; }
@@ -266,7 +268,7 @@ td { text-align:left; }
 .task-schedule tbody tr:hover { background:#eaf2f9 !important; }
 .task-schedule tbody tr:has(input[type='checkbox']:checked) .task-summary > span { text-decoration:line-through; color:var(--muted-ink); }
 .task-favorite > td:first-child { box-shadow:inset 3px 0 #c985ab; }
-.task-favorite-toggle { background:transparent; color:#9f798e; font-size:22px; min-width:30px; min-height:36px; }
+.task-favorite-toggle { background:transparent; color:#7d566b; font-size:22px; min-width:30px; min-height:36px; }
 .task-favorite-toggle[aria-pressed='true'] { background:#f6e9ef; }
 .task-cover { width:60px; height:40px; border-radius:7px; }
 .task-summary { gap:7px; align-items:center; }
