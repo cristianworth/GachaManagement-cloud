@@ -5,6 +5,38 @@ const REFRESH_INTERVAL = 6 * 60_000;
 const DEFER_INTERVAL = 15_000;
 let active = null;
 let refreshing = false;
+let statusWindow = null;
+let lastStatus = null;
+
+function showStatus(state, text) {
+    const indicator = statusWindow?.document.getElementById('syncStatusIndicator');
+    if (!indicator) return;
+    indicator.dataset.state = state;
+    indicator.textContent = text;
+    indicator.hidden = false;
+}
+
+export function initializeSyncStatus() {
+    if (statusWindow === window) return;
+    statusWindow = window;
+    lastStatus = null;
+    const updateConnection = () => {
+        if (!window.navigator.onLine) {
+            lastStatus = { state: 'stale', text: 'Aguardando atualização dos dados' };
+            showStatus('offline', 'Sem conexão — exibindo dados salvos');
+        }
+        else if (lastStatus) showStatus(lastStatus.state, lastStatus.text);
+        else showStatus('stale', 'Aguardando atualização dos dados');
+    };
+    window.addEventListener('offline', updateConnection);
+    window.addEventListener('online', updateConnection);
+    if (!window.navigator.onLine) updateConnection();
+}
+
+function recordStatus(state, text) {
+    lastStatus = { state, text };
+    if (statusWindow.navigator.onLine) showStatus(state, text);
+}
 
 export function stopSilentRefresh() {
     const context = active;
@@ -48,6 +80,15 @@ async function refresh(context) {
         console.error('Failed to refresh saved data:', error);
     } finally {
         refreshing = false;
+        if (active && active.page === context.page && active.profile === context.profile
+            && context.profile === getSelectedProfileId() && context.page.style.display !== 'none') {
+            if (result === true) {
+                const time = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+                recordStatus('updated', `Atualizado às ${time}`);
+            } else if (result === false) {
+                recordStatus('stale', 'Falha ao atualizar em segundo plano');
+            }
+        }
         if (active === context) {
             // A deferred render retries locally; failed reads wait a full interval.
             if (result !== null) context.dueAt = Date.now() + REFRESH_INTERVAL;
@@ -57,6 +98,7 @@ async function refresh(context) {
 }
 
 export function startSilentRefresh(pageName, read, isBusy = () => false) {
+    initializeSyncStatus();
     const page = document.querySelector(`[data-page="${pageName}"]`);
     if (!page || page.style.display === 'none' || !getSelectedProfileId()) return;
     stopSilentRefresh();

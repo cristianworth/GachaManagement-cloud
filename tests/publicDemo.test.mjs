@@ -80,7 +80,7 @@ test('the shared entry point starts the real shell only once after delayed demo 
         populateGameDropDown:noOp, populateRefreshTypeDropDown:noOp,
         initializeNumberInputValidation:noOp, withLoading:(_,fn)=>fn(),
         initializeProfiles:async()=>true, populateInitialGames:noOp,
-        initializeAppShell:()=>{shellCount++;}, initializeGameNotifications:noOp, refreshGameNotifications:noOp,
+        initializeAppShell:()=>{shellCount++;}, initializeSyncStatus:noOp, initializeGameNotifications:noOp, refreshGameNotifications:noOp,
         // The timeout guard is irrelevant here; do not keep the Node test alive for 15 seconds.
         setTimeout:()=>0,
     };
