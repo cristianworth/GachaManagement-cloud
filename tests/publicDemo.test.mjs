@@ -29,6 +29,7 @@ test('static demo preserves real views and excludes production access and extern
     assert.equal(doc.querySelectorAll('script').length, 1);
     assert.equal(doc.querySelector('script').getAttribute('src'), 'demo/bootstrap.js');
     assert.equal(doc.querySelector('script[src*="supabase"]'), null);
+    assert.equal(doc.querySelectorAll('[http-equiv="Content-Security-Policy"]').length, 1);
     assert.match(doc.querySelector('[http-equiv="Content-Security-Policy"]').content, /connect-src 'self'/);
     assert.equal(doc.querySelectorAll('[src^="https:"], [href^="https:"]').length, 1, 'Only the explicit project-code link may leave the site');
     for (const path of ['js/ui/gameUI.js','js/ui/profileUI.js','js/ui/gameAgenda.js',

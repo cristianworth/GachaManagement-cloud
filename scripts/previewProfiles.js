@@ -101,7 +101,7 @@ const server = createServer(async (request, response) => {
         let content = await readFile(path);
         if (!asset && !design) {
             content = content.toString()
-                .replace('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>', '<script src="/__preview/client.js"></script>')
+                .replace(/<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@[^" ]+"[^>]*><\/script>/, '<script src="/__preview/client.js"></script>')
                 .replace(/^.*<link[^>]+https:\/\/fonts\.[^>]+>.*$/gm, '')
                 .replace('<body>', '<body><p style="margin:12px;text-align:center">Prévia local — banco temporário, separado do Supabase. Os dados somem ao parar o servidor.</p>');
         }

@@ -4,22 +4,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self' https://zzcxhtblbmiakuvdakic.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title>Gacha Management</title>
     
     <!-- Dynamic base href for different environments -->
-    <script>
-        // No GitHub Pages, deriva o nome do repositório do primeiro segmento da
-        // URL. Assim funciona em qualquer repo (ex.: /GachaManagement/ ou
-        // /GachaManagement-cloud/) sem precisar fixar o nome aqui.
-        if (window.location.hostname.includes('github.io')) {
-            const repo = window.location.pathname.split('/')[1];
-            if (repo) {
-                document.write(`<base href="/${repo}/" />`);
-            }
-        } else {
-            document.write('<base href="/" />');
-        }
-    </script>
+    <script src="js/baseHref.js"></script>
     
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="img/brand-lotus.svg">
@@ -30,7 +19,7 @@
     <link rel="stylesheet" href="css/sangonomiya.css">
     
     <!-- External Library: Supabase (banco na nuvem, sincroniza navegador/celular) -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js" integrity="sha384-tuevtT+97g9yLeuT/m52ejUJbc0hzsN6MPLiQEccySreiGjrcgk2tMBJR7/l6HGM" crossorigin="anonymous"></script>
 
     <!-- Main Script -->
     <script type="module" src="js/index.js"></script>
@@ -74,7 +63,7 @@
     <div data-page="games" style="display:none">
         <section>
             <h1 class="main-title">
-                <a href="https://github.com/cristianworth/GachaManagement-cloud/tree/main" target="_blank">
+                <a href="https://github.com/cristianworth/GachaManagement-cloud/tree/main" target="_blank" rel="noopener noreferrer">
                     Gacha Management <span class="version-badge">v1.22.0</span>
                 </a>
             </h1>

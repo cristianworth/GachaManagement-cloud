@@ -16,7 +16,7 @@ export async function buildDesignPreview() {
     await writeFile(resolve(destination, 'js/config/supabase.config.js'),
         "export const SUPABASE_URL = 'http://localhost'; export const SUPABASE_ANON_KEY = 'preview'; export const isSupabaseConfigured = () => true;\n");
     let html = await readFile(resolve(projectRoot, 'index.html'), 'utf8');
-    html = html.replace('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>', '<script src="/__preview/client.js"></script>')
+    html = html.replace(/<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@[^" ]+"[^>]*><\/script>/, '<script src="/__preview/client.js"></script>')
         .replace(/^.*<link[^>]+https:\/\/fonts\.[^>]+>.*$/gm, '');
     await writeFile(resolve(destination, 'index.html'), html);
     await writeFile(resolve(destination, 'README.txt'), 'Gacha Management — full anime design preview build.\nRun from the project: node scripts/previewProfiles.js --design --port=5502\nUses original app modules and disposable PostgreSQL; does not connect to Supabase.\nData persists across reloads until the preview server stops.\n');
