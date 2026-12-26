@@ -274,4 +274,33 @@ test('six-minute saved-data refresh is silent, read-only and bound to the visibl
         assert.equal(el('syncStatusIndicator').dataset.state, 'stale');
         assert.equal(el('syncStatusIndicator').textContent, 'Aguardando atualização dos dados');
     });
+
+    await t.test('a concurrent Save superseding an in-flight background refresh never shows a failure status', async () => {
+        await seed('games');
+        let release;
+        const gate = new Promise(resolve => { release = resolve; });
+        const stale = structuredClone(state.games);
+        let hold = true;
+        const trackedRpc = client.rpc;
+        client.rpc = async (name, payload) => {
+            if (name === 'list_profile_games' && hold) {
+                hold = false;
+                calls.push({ name, payload });
+                await gate;
+                return { data: stale, error: null };
+            }
+            return trackedRpc(name, payload);
+        };
+        const pending = advance(360_000);
+        await waitFor(() => calls.length === 2);
+        el('currentStamina1').value = '200';
+        el('save-game-1').click();
+        await waitFor(() => el('loadingOverlay').hidden && state.writes.length === 1);
+        release();
+        await pending;
+        client.rpc = trackedRpc;
+        assert.equal(el('syncStatusIndicator').hidden, true);
+        assert.equal(el('syncStatusIndicator').textContent, '');
+        assert.equal(el('syncStatusIndicator').dataset.state, undefined);
+    });
 });

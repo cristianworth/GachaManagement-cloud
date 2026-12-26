@@ -95,12 +95,13 @@ async function refresh(context) {
         console.error('Failed to refresh saved data:', error);
     } finally {
         refreshing = false;
-        if (active && active.page === context.page && active.profile === context.profile
-            && context.profile === getSelectedProfileId() && context.page.style.display !== 'none') {
+        const stillVisible = active && active.page === context.page && active.profile === context.profile
+            && context.profile === getSelectedProfileId() && context.page.style.display !== 'none';
+        if (stillVisible) {
             if (result === true) {
                 const time = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
                 recordStatus(context, 'updated', `Atualizado às ${time}`);
-            } else if (result === false) {
+            } else if (result === false && active === context && !isLoading() && !context.isBusy()) {
                 recordStatus(context, 'stale', 'Falha ao atualizar em segundo plano');
             }
         }
