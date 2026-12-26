@@ -10,6 +10,7 @@ import { initializeProfiles } from './ui/profileUI.js';
 import { populateInitialGames } from './database/gameDB.js';
 import { initializeAppShell } from './ui/appShell.js';
 import { initializeGameNotifications, refreshGameNotifications } from './ui/gameNotifications.js';
+import { initializeSyncStatus } from './ui/silentRefresh.js';
 
 let initializationPromise;
 export function initializeApplication() {
@@ -20,6 +21,7 @@ export function initializeApplication() {
 
 async function bootApplication() {
   initializeAppShell();
+  initializeSyncStatus();
   if (!isSupabaseConfigured()) {
     showConfigWarning();
     return;
@@ -62,9 +64,16 @@ function withTimeout(promise, timeout = 15000) {
 
 function showLoadingError() {
   const message = document.createElement('div');
-  message.style.cssText =
-    'margin:20px;padding:16px;border:1px solid #d33;background:#fff0f0;border-radius:8px;font-family:Arial,sans-serif;';
-  message.textContent = 'Não foi possível carregar os dados. Verifique sua conexão e tente recarregar a página.';
+  message.className = 'loading-error';
+  message.setAttribute('role', 'alert');
+  const text = document.createElement('p');
+  text.textContent = 'Não foi possível carregar os dados. Verifique sua conexão e tente novamente.';
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.className = 'button-neutral';
+  retry.textContent = 'Tentar novamente';
+  retry.addEventListener('click', () => window.location.reload());
+  message.append(text, retry);
   document.body.prepend(message);
 }
 

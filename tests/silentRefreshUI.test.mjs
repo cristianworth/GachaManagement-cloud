@@ -185,15 +185,35 @@ test('six-minute saved-data refresh is silent, read-only and bound to the visibl
             await seed(view); if (view === 'games') el('pendingTask1').value = 'Keep my draft';
             const body = el(view === 'games' ? 'gameListBody' : 'gameScheduleBody'); const before = body.innerHTML;
             state.readError = 'Offline'; await advance(360_000);
+            assert.equal(el('syncStatusIndicator').dataset.state, 'stale');
+            assert.equal(el('syncStatusIndicator').textContent, 'Falha ao atualizar em segundo plano');
             assert.equal(body.innerHTML, before); assert.equal(el('loadingOverlay').hidden, true);
             assert.equal(el(view === 'games' ? 'gameListRetry' : 'taskListRetry').hidden, true);
             const failedCalls = calls.length;
             await advance(15_000); assert.equal(calls.length, failedCalls);
             state.readError = null; await advance(345_000); assert.ok(calls.length > failedCalls);
+            assert.equal(el('syncStatusIndicator').dataset.state, 'updated');
+            assert.match(el('syncStatusIndicator').textContent, /^Atualizado às \d{2}:\d{2}$/);
             if (view === 'games') assert.equal(el('pendingTask1').value, 'Keep my draft');
             else assert.equal(el('chooseTaskBatchBtn').disabled, false);
             assert.equal(state.writes.length, 0);
         }
+    });
+
+    await t.test('connection events update status without disturbing an active draft', async () => {
+        await seed();
+        el('pendingTask1').value = 'Draft offline'; el('pendingTask1').focus();
+        Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
+        window.dispatchEvent(new dom.window.Event('offline'));
+        assert.equal(el('syncStatusIndicator').hidden, false);
+        assert.equal(el('syncStatusIndicator').dataset.state, 'offline');
+        assert.match(el('syncStatusIndicator').textContent, /Sem conexão/);
+        Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: true });
+        window.dispatchEvent(new dom.window.Event('online'));
+        assert.equal(el('syncStatusIndicator').dataset.state, 'stale');
+        assert.equal(el('pendingTask1').value, 'Draft offline');
+        assert.equal(document.activeElement, el('pendingTask1'));
+        assert.equal(calls.length, 0);
     });
 
     await t.test('a manual Save supersedes an older auto response instead of restoring its old forecast', async () => {
@@ -218,5 +238,69 @@ test('six-minute saved-data refresh is silent, read-only and bound to the visibl
         await advance(360_000);
         assert.equal(el('gameListBody').innerHTML, before); assert.equal(el('pendingTask1').value, 'Do not lose this');
         assert.equal(state.writes.length, 0);
+    });
+
+    await t.test('switching pages resets the previous refresh status indicator and cached status', async () => {
+        await seed('games');
+        await advance(360_000);
+        assert.equal(el('syncStatusIndicator').hidden, false);
+        assert.equal(el('syncStatusIndicator').dataset.state, 'updated');
+        await Router.navigateTo('/tasks');
+        assert.equal(el('syncStatusIndicator').hidden, true);
+        assert.equal(el('syncStatusIndicator').textContent, '');
+        assert.equal(el('syncStatusIndicator').dataset.state, undefined);
+        Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
+        window.dispatchEvent(new dom.window.Event('offline'));
+        Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: true });
+        window.dispatchEvent(new dom.window.Event('online'));
+        assert.equal(el('syncStatusIndicator').dataset.state, 'stale');
+        assert.equal(el('syncStatusIndicator').textContent, 'Aguardando atualização dos dados');
+    });
+
+    await t.test('switching profiles invalidates the previous profile refresh status', async () => {
+        await seed('games');
+        await advance(360_000);
+        assert.equal(el('syncStatusIndicator').hidden, false);
+        assert.equal(el('syncStatusIndicator').dataset.state, 'updated');
+        selectProfile('demo');
+        await games.displayAllGames();
+        assert.equal(el('syncStatusIndicator').hidden, true);
+        assert.equal(el('syncStatusIndicator').textContent, '');
+        assert.equal(el('syncStatusIndicator').dataset.state, undefined);
+        Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
+        window.dispatchEvent(new dom.window.Event('offline'));
+        Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: true });
+        window.dispatchEvent(new dom.window.Event('online'));
+        assert.equal(el('syncStatusIndicator').dataset.state, 'stale');
+        assert.equal(el('syncStatusIndicator').textContent, 'Aguardando atualização dos dados');
+    });
+
+    await t.test('a concurrent Save superseding an in-flight background refresh never shows a failure status', async () => {
+        await seed('games');
+        let release;
+        const gate = new Promise(resolve => { release = resolve; });
+        const stale = structuredClone(state.games);
+        let hold = true;
+        const trackedRpc = client.rpc;
+        client.rpc = async (name, payload) => {
+            if (name === 'list_profile_games' && hold) {
+                hold = false;
+                calls.push({ name, payload });
+                await gate;
+                return { data: stale, error: null };
+            }
+            return trackedRpc(name, payload);
+        };
+        const pending = advance(360_000);
+        await waitFor(() => calls.length === 2);
+        el('currentStamina1').value = '200';
+        el('save-game-1').click();
+        await waitFor(() => el('loadingOverlay').hidden && state.writes.length === 1);
+        release();
+        await pending;
+        client.rpc = trackedRpc;
+        assert.equal(el('syncStatusIndicator').hidden, true);
+        assert.equal(el('syncStatusIndicator').textContent, '');
+        assert.equal(el('syncStatusIndicator').dataset.state, undefined);
     });
 });

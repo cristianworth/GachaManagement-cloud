@@ -88,6 +88,10 @@ h3 { font-size: 18px; }
 .profile-bar { padding:0; gap:10px; margin-left:auto; }
 .profile-bar strong { font-weight:600; margin-right:4px; }
 .profile-bar button { font-size:12px; min-height:34px; padding:7px 10px; }
+.sync-status-indicator { font-size:12px; color:var(--muted-ink); }
+.sync-status-indicator[data-state="stale"], .sync-status-indicator[data-state="offline"] { color:#844b14; }
+.loading-error { margin:20px; padding:16px; border:1px solid var(--line); border-radius:8px; background:var(--paper); color:var(--ink); }
+.loading-error p { margin:0 0 12px; }
 .app-content > [data-page] > section, #profileEntry {
     background: var(--paper); border:1px solid var(--line); border-radius:16px;
     padding:26px; box-shadow: 0 8px 32px #243b5710;
