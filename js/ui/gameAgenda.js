@@ -22,6 +22,19 @@ function civilDate(instant) {
 function render(context) {
     const now = new Date();
     const profileEntries = context.profile === getSelectedProfileId() ? context.entries : [];
+    if (context.error) {
+        setFeedback('agendaStatus', context.error, 'error');
+    } else if (context.loaded && context.profile === getSelectedProfileId()) {
+        const filter = el('agendaGameFilter').value;
+        const warnings = BANNER_GAMES.filter(game=>context.games.has(game.abbreviation) && (!filter || filter === game.abbreviation))
+            .map(game=>{
+                const ends = profileEntries.filter(entry=>entry.abbreviation === game.abbreviation).map(entry=>Date.parse(entry.ends_at));
+                const latest = ends.length ? Math.max(...ends) : null;
+                if (latest !== null && latest > +now) return null;
+                return `${game.name}: Sem fases vigentes ou futuras no catálogo publicado${latest === null ? '.' : `. Último término: ${formatAgendaDate(latest)} (Brasília).`}`;
+            }).filter(Boolean);
+        setFeedback('agendaStatus', warnings.join(' '));
+    } else setFeedback('agendaStatus');
     const entries = profileEntries.filter(entry=>context.games.has(entry.abbreviation)
         && (!el('agendaGameFilter').value || entry.abbreviation === el('agendaGameFilter').value)
         && (el('agendaShowEnded').checked || Date.parse(entry.ends_at) > +now))
@@ -151,7 +164,7 @@ function renderMonth(context, entries, today) {
 export async function displayGameAgenda() {
     let context = contexts.get(document);
     if (!context) {
-        context = {entries:[],games:new Set(),profile:null,revision:0,monthView:true,selectedDay:civilDate(new Date())};
+        context = {entries:[],games:new Set(),profile:null,revision:0,loaded:false,error:null,monthView:true,selectedDay:civilDate(new Date())};
         contexts.set(document,context);
         el('agendaGameFilter').onchange = ()=>render(context);
         el('agendaShowEnded').onchange = ()=>render(context);
@@ -186,6 +199,7 @@ async function load(context, force = false) {
     if (context.profile !== profile) {
         context.profile = profile;
         context.games.clear();
+        context.error = null;
         filter.replaceChildren(new Option('Todos os jogos',''));
         render(context);
         setFeedback('agendaStatus');
@@ -199,12 +213,15 @@ async function load(context, force = false) {
         filter.replaceChildren(new Option('Todos os jogos',''), ...BANNER_GAMES
             .filter(game=>context.games.has(game.abbreviation)).map(game=>new Option(game.name,game.abbreviation)));
         if ([...filter.options].some(option=>option.value === selected)) filter.value = selected;
-        if (catalogue.status === 'fulfilled') context.entries = catalogue.value;
-        render(context);
+        if (catalogue.status === 'fulfilled') {
+            context.entries = catalogue.value;
+            context.loaded = true;
+        }
         if (games.status === 'rejected') {
-            setFeedback('agendaStatus','Não foi possível confirmar os jogos do perfil. Use Atualizar calendário para tentar novamente.','error');
+            context.error = 'Não foi possível confirmar os jogos do perfil. Use Atualizar calendário para tentar novamente.';
         } else if (catalogue.status === 'rejected') {
-            setFeedback('agendaStatus','Não foi possível ler os banners publicados. Os dados anteriores foram mantidos. Use Atualizar calendário para tentar novamente.','error');
-        } else setFeedback('agendaStatus');
+            context.error = 'Não foi possível ler os banners publicados. Os dados anteriores foram mantidos. Use Atualizar calendário para tentar novamente.';
+        } else context.error = null;
+        render(context);
     } finally { if (revision === context.revision) el('agendaRefresh').disabled = false; }
 }
