@@ -239,4 +239,39 @@ test('six-minute saved-data refresh is silent, read-only and bound to the visibl
         assert.equal(el('gameListBody').innerHTML, before); assert.equal(el('pendingTask1').value, 'Do not lose this');
         assert.equal(state.writes.length, 0);
     });
+
+    await t.test('switching pages resets the previous refresh status indicator and cached status', async () => {
+        await seed('games');
+        await advance(360_000);
+        assert.equal(el('syncStatusIndicator').hidden, false);
+        assert.equal(el('syncStatusIndicator').dataset.state, 'updated');
+        await Router.navigateTo('/tasks');
+        assert.equal(el('syncStatusIndicator').hidden, true);
+        assert.equal(el('syncStatusIndicator').textContent, '');
+        assert.equal(el('syncStatusIndicator').dataset.state, undefined);
+        Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
+        window.dispatchEvent(new dom.window.Event('offline'));
+        Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: true });
+        window.dispatchEvent(new dom.window.Event('online'));
+        assert.equal(el('syncStatusIndicator').dataset.state, 'stale');
+        assert.equal(el('syncStatusIndicator').textContent, 'Aguardando atualização dos dados');
+    });
+
+    await t.test('switching profiles invalidates the previous profile refresh status', async () => {
+        await seed('games');
+        await advance(360_000);
+        assert.equal(el('syncStatusIndicator').hidden, false);
+        assert.equal(el('syncStatusIndicator').dataset.state, 'updated');
+        selectProfile('demo');
+        await games.displayAllGames();
+        assert.equal(el('syncStatusIndicator').hidden, true);
+        assert.equal(el('syncStatusIndicator').textContent, '');
+        assert.equal(el('syncStatusIndicator').dataset.state, undefined);
+        Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
+        window.dispatchEvent(new dom.window.Event('offline'));
+        Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: true });
+        window.dispatchEvent(new dom.window.Event('online'));
+        assert.equal(el('syncStatusIndicator').dataset.state, 'stale');
+        assert.equal(el('syncStatusIndicator').textContent, 'Aguardando atualização dos dados');
+    });
 });

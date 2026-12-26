@@ -8,6 +8,10 @@ let refreshing = false;
 let statusWindow = null;
 let lastStatus = null;
 
+function contextKey(profile, pageName) {
+    return `${profile}:${pageName}`;
+}
+
 function showStatus(state, text) {
     const indicator = statusWindow?.document.getElementById('syncStatusIndicator');
     if (!indicator) return;
@@ -16,16 +20,23 @@ function showStatus(state, text) {
     indicator.hidden = false;
 }
 
+function hideStatus() {
+    const indicator = statusWindow?.document.getElementById('syncStatusIndicator');
+    if (!indicator) return;
+    indicator.hidden = true;
+    indicator.textContent = '';
+    delete indicator.dataset.state;
+}
+
 export function initializeSyncStatus() {
     if (statusWindow === window) return;
     statusWindow = window;
     lastStatus = null;
     const updateConnection = () => {
         if (!window.navigator.onLine) {
-            lastStatus = { state: 'stale', text: 'Aguardando atualização dos dados' };
             showStatus('offline', 'Sem conexão — exibindo dados salvos');
         }
-        else if (lastStatus) showStatus(lastStatus.state, lastStatus.text);
+        else if (lastStatus && active && lastStatus.key === active.key) showStatus(lastStatus.state, lastStatus.text);
         else showStatus('stale', 'Aguardando atualização dos dados');
     };
     window.addEventListener('offline', updateConnection);
@@ -33,14 +44,18 @@ export function initializeSyncStatus() {
     if (!window.navigator.onLine) updateConnection();
 }
 
-function recordStatus(state, text) {
-    lastStatus = { state, text };
-    if (statusWindow.navigator.onLine) showStatus(state, text);
+function recordStatus(context, state, text) {
+    lastStatus = { key: context.key, state, text };
+    if (statusWindow?.navigator.onLine) showStatus(state, text);
 }
 
-export function stopSilentRefresh() {
+export function stopSilentRefresh(preserveStatus = false) {
     const context = active;
     active = null;
+    if (!preserveStatus) {
+        lastStatus = null;
+        if (statusWindow?.navigator.onLine) hideStatus();
+    }
     if (!context) return;
     context.window.clearTimeout(context.timer);
     context.document.removeEventListener('visibilitychange', context.onVisibility);
@@ -84,9 +99,9 @@ async function refresh(context) {
             && context.profile === getSelectedProfileId() && context.page.style.display !== 'none') {
             if (result === true) {
                 const time = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-                recordStatus('updated', `Atualizado às ${time}`);
+                recordStatus(context, 'updated', `Atualizado às ${time}`);
             } else if (result === false) {
-                recordStatus('stale', 'Falha ao atualizar em segundo plano');
+                recordStatus(context, 'stale', 'Falha ao atualizar em segundo plano');
             }
         }
         if (active === context) {
@@ -99,10 +114,12 @@ async function refresh(context) {
 
 export function startSilentRefresh(pageName, read, isBusy = () => false) {
     initializeSyncStatus();
+    const profile = getSelectedProfileId();
     const page = document.querySelector(`[data-page="${pageName}"]`);
-    if (!page || page.style.display === 'none' || !getSelectedProfileId()) return;
-    stopSilentRefresh();
-    const context = { page, read, isBusy, window, document, profile: getSelectedProfileId(),
+    if (!page || page.style.display === 'none' || !profile) return;
+    const key = contextKey(profile, pageName);
+    stopSilentRefresh(lastStatus?.key === key);
+    const context = { page, pageName, read, isBusy, window, document, profile, key,
         dueAt: Date.now() + REFRESH_INTERVAL, timer: null, onVisibility: null };
     context.onVisibility = () => schedule(context);
     active = context;
