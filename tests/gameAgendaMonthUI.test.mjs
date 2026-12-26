@@ -66,6 +66,12 @@ test('month shares profile filters and groups phase milestones by Brasília day'
     selected().dispatchEvent(new dom.window.KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true, cancelable:true}));
     assert.equal(document.activeElement, days()[11]);
     assert.equal(selected(), days()[10]);
+    document.activeElement.dispatchEvent(new dom.window.KeyboardEvent('keydown', {key:'Home', bubbles:true, cancelable:true}));
+    assert.equal(document.activeElement, days()[0]);
+    document.activeElement.dispatchEvent(new dom.window.KeyboardEvent('keydown', {key:'End', bubbles:true, cancelable:true}));
+    assert.equal(document.activeElement, days()[29]);
+    selected().setAttribute('aria-pressed', 'false');
+    days()[11].focus();
     document.activeElement.click();
     assert.equal(selected(), days()[11]);
     assert.equal(el('agendaDayEmpty').hidden, false);
