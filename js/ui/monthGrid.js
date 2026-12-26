@@ -52,13 +52,18 @@ export function renderMonthGrid({grid, title, selected, today, byDay, labelFor, 
             button.tabIndex = 0;
         };
         button.onkeydown = event=>{
+            if (event.key === 'Home' || event.key === 'End') {
+                event.preventDefault();
+                buttons[event.key === 'Home' ? 0 : dayCount - 1].focus();
+                return;
+            }
             const offset = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7}[event.key];
             if (!offset) return;
             event.preventDefault();
             buttons[day + offset - 1]?.focus();
         };
         button.onclick = ()=>{
-            grid.querySelector('[aria-pressed="true"]').setAttribute('aria-pressed', 'false');
+            grid.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
             button.setAttribute('aria-pressed', 'true');
             selectDay(date, items);
         };
