@@ -162,7 +162,7 @@ for (const migrated of [false, true]) test(`Endgame batch as anon: ${migrated ? 
 
     await scenario('Full explicit reset clears batch decisions and permits a new batch', async () => {
         await batch(db);
-        await rpc(db, 'reset_application_data', []);
+        await db.exec('reset role; select public.reset_application_data(); set role anon;');
         assert.equal((await db.query('select count(*)::int n from profile_endgame_batches')).rows[0].n, 0);
         assert.equal((await db.query('select count(*)::int n from profiles')).rows[0].n, 3);
         await db.exec(await readProjectFile('db/seed.sql'));

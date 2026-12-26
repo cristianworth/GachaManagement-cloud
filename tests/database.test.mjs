@@ -33,6 +33,26 @@ for (const migrated of [false, true]) test(`${migrated ? 'Upgraded' : 'Fresh'} d
             assert.deepEqual(await snapshot(db), before, `${file} must roll back all rows`);
         });
     }
+    await t.test('Destructive operations are restricted to privileged roles', async () => {
+        const policy = (await db.query(`select roles from pg_policies where schemaname = 'public'
+            and tablename = 'profile_task_batch_decisions' and policyname = 'public profile task batch decisions'`)).rows;
+        assert.deepEqual(policy.map(row => row.roles), [['anon']]);
+        await db.exec('set role anon');
+        try {
+            await assert.rejects(db.query('select public.reset_application_data()'), /permission denied/);
+            for (const table of ['event_candidates', 'weekly_batch_items', 'weekly_batches']) {
+                await assert.rejects(db.query(`delete from public.${table}`), /permission denied/);
+            }
+        } finally {
+            await db.exec('reset role');
+        }
+        await db.exec('set role authenticated');
+        try {
+            await assert.rejects(db.query('select public.reset_application_data()'), /permission denied/);
+        } finally {
+            await db.exec('reset role');
+        }
+    });
     await t.test('Registry sources match SQL imports and reject cross-game candidates', async () => {
         await db.exec('begin; set local role anon;');
         try {

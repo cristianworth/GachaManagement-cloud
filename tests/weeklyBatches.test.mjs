@@ -103,7 +103,7 @@ for (const migrated of [false, true]) test(`${migrated ? 'Upgrade' : 'Fresh inst
         await createBatch(db);
         await db.exec(`delete from tasks where id=(select task_id from weekly_batch_items where definition_key='hollow-zero');
             insert into event_candidates(source,external_id,name,status) values ('starrailassistant-hsr','reset-orphan','Orphan candidate','ignored');
-            select reset_application_data();`);
+            reset role; select public.reset_application_data(); set local role anon;`);
         assert.deepEqual(await applicationSnapshot(db), { games: [], tasks: [], candidates: [], batches: [], items: [] });
         await db.exec(await readProjectFile('db/seed.sql'));
         for (const batch of WEEKLY_BATCHES) {
@@ -120,10 +120,10 @@ for (const migrated of [false, true]) test(`${migrated ? 'Upgrade' : 'Fresh inst
             create function fail_game_reset() returns trigger language plpgsql as $$ begin
                 raise exception 'Injected full reset failure'; end; $$;
             create trigger fail_game_reset before delete on games for each row execute function fail_game_reset();
-            set local role anon; savepoint failed_reset;`);
+            savepoint failed_reset;`);
         const before = await applicationSnapshot(db);
         await assert.rejects(db.query('select reset_application_data()'), /Injected full reset failure/);
-        await db.exec('rollback to savepoint failed_reset');
+        await db.exec('rollback to savepoint failed_reset; set local role anon;');
         assert.deepEqual(await applicationSnapshot(db), before);
     });
 

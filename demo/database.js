@@ -9,7 +9,7 @@ export const DEMO_RPC_NAMES = new Set([
     'ignore_profile_candidate', 'ignore_profile_task', 'approve_profile_candidate', 'restore_profile_api_deadline',
     'list_profile_task_batch', 'choose_profile_task_batch', 'task_batch_cover_catalogue', 'task_batch_catalogue',
     'create_profile_task_batch', 'create_profile_endgame_batch', 'create_profile_weekly_batch',
-    'cleanup_expired_imported_events', 'cleanup_expired_hsr_events', 'reset_application_data',
+    'cleanup_expired_imported_events', 'cleanup_expired_hsr_events',
 ]);
 const jsonParameters = new Set(['p_game', 'p_task', 'p_definitions', 'p_games', 'p_items']);
 
