@@ -6,15 +6,38 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../js/config/supabase.config.js
 
 export const LEGACY_GENSHIN_EVENT_SOURCE = 'ennead-genshin-calendar';
 
-async function readJson(response, label) {
-    if (!response.ok) {
-        throw new Error(`${label} failed with HTTP ${response.status}: ${(await response.text()).slice(0, 300)}`);
-    }
-    return response.json();
-}
+const CALENDAR_SIZE_LIMIT = 5 * 1024 * 1024;
 
 async function fetchCalendar(game) {
-    return readJson(await fetch(game.url), `StarRailAssistant ${game.name}`);
+    const label = `StarRailAssistant ${game.name}`;
+    const response = await fetch(game.url, { signal: AbortSignal.timeout(20_000) });
+    if (!response.ok) {
+        throw new Error(`${label} failed with HTTP ${response.status}`);
+    }
+    const chunks = [];
+    let size = 0;
+    if (Number(response.headers.get('content-length')) > CALENDAR_SIZE_LIMIT) {
+        await response.body?.cancel();
+        throw new Error(`${label} exceeds the 5 MB calendar size limit.`);
+    }
+    const reader = response.body?.getReader();
+    if (reader) {
+        try {
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                size += value.byteLength;
+                if (size > CALENDAR_SIZE_LIMIT) {
+                    await reader.cancel();
+                    throw new Error(`${label} exceeds the 5 MB calendar size limit.`);
+                }
+                chunks.push(value);
+            }
+        } finally {
+            reader.releaseLock();
+        }
+    }
+    return JSON.parse(Buffer.concat(chunks, size).toString('utf8'));
 }
 
 function databaseUrl(path) {
@@ -31,6 +54,7 @@ async function databaseRequest(url, options = {}) {
 
     const response = await fetch(url, {
         ...options,
+        signal: AbortSignal.timeout(20_000),
         headers: {
             apikey: key,
             'Content-Type': 'application/json',
