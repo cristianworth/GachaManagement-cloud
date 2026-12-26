@@ -344,7 +344,7 @@ td { text-align:left; }
 }
 @media(max-width:720px) {
     .app-layout { display:block; width:100%; margin:0; }
-    .app-sidebar { flex-direction:row; align-items:center; gap:8px; padding:12px; border:0; border-bottom:1px solid var(--line); border-radius:0; min-height:0; height:auto; position:static; flex-wrap:wrap; }
+    .app-sidebar { flex-direction:row; align-items:center; gap:8px; padding:12px; border:0; border-bottom:1px solid var(--line); border-radius:0; min-height:0; height:auto; position:static; flex-wrap:wrap; backdrop-filter:none; }
     .app-brand { flex:1; }
     .app-settings { order:1; margin:0 0 0 auto; }
     .app-settings > summary { width:42px; justify-content:center; }
@@ -352,10 +352,10 @@ td { text-align:left; }
     .app-settings-nav { bottom:auto; top:calc(100% + 8px); left:auto; right:0; width:min(240px,calc(100vw - 24px)); }
     .app-brand-name { font-size:17px; }
     .app-brand-version, .app-sidebar-note { display:none; }
-    .app-nav { display:flex; flex-wrap:wrap; gap:4px; order:2; flex-basis:100%; }
-    .app-nav a { padding:8px 10px; font-size:13px; min-height:42px; box-sizing:border-box; }
+    .app-nav { position:fixed; left:0; right:0; bottom:0; z-index:40; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; background:#eff3fbee; border-top:1px solid var(--line); padding:6px 12px calc(6px + env(safe-area-inset-bottom)); backdrop-filter:blur(10px); }
+    .app-nav a { justify-content:center; padding:8px 10px; font-size:13px; min-height:44px; box-sizing:border-box; }
     .app-nav-symbol { width:18px; height:18px; }
-    .app-main { padding:12px; }
+    .app-main { padding:12px 12px calc(72px + env(safe-area-inset-bottom)); }
     .app-topbar { margin-bottom:0; gap:8px; min-height:64px; border-radius:12px 12px 0 0; border-left:1px solid var(--line); }
     .profile-bar { margin-left:0; }
     .profile-bar button, .app-batch-tools button { min-height:42px; }
@@ -364,7 +364,7 @@ td { text-align:left; }
     h1, .main-title { font-size:27px; }
     .app-actions > button, section > button { width:auto; }
     table { min-width:0; white-space:normal; }
-    #gameListBody tr { padding:14px; grid-template-columns:44px minmax(0,1fr); grid-template-areas:'icon name' 'forecast forecast' 'notes notes' 'stamina stamina' 'actions actions'; gap:12px; }
+    #gameListBody tr { padding:14px; grid-template-columns:44px minmax(0,1fr); grid-template-areas:'icon name' 'forecast forecast' 'stamina stamina' 'notes notes' 'actions actions'; gap:12px; }
     #gameListBody td:nth-child(2) { padding-top:6px; }
     #gameListBody .game-daily-control select { min-height:42px; font-size:16px; }
     #gameListBody .game-notes-tabs button, .game-favorites-link { min-height:42px; }
