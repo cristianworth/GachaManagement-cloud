@@ -121,3 +121,57 @@ test('Expiration retains the America reset until its precise boundary', () => {
     assert.equal(normalize(calendar, deadline - 1).events.length, 1);
     assert.equal(normalize(calendar, deadline).events.length, 0);
 });
+
+const game = EVENT_GAMES.find(item => item.key === 'genshin');
+
+test('calendar timeout aborts before any database request', async t => {
+    const controller = new AbortController();
+    t.mock.method(AbortSignal, 'timeout', milliseconds => {
+        assert.equal(milliseconds, 20_000);
+        return controller.signal;
+    });
+    let calls = 0;
+    t.mock.method(globalThis, 'fetch', async (url, { signal }) => {
+        calls++;
+        assert.equal(signal, controller.signal);
+        controller.abort(new DOMException('Timed out', 'TimeoutError'));
+        signal.throwIfAborted();
+    });
+    await assert.rejects(syncGameEvents(game, { now }), { name: 'TimeoutError' });
+    assert.equal(calls, 1);
+});
+
+for (const declared of [true, false]) {
+    test(`oversized calendar is rejected without database requests (content length ${declared})`, async t => {
+        let calls = 0;
+        t.mock.method(globalThis, 'fetch', async () => {
+            calls++;
+            const headers = declared ? { 'content-length': String(5 * 1024 * 1024 + 1) } : {};
+            return new Response('x'.repeat(5 * 1024 * 1024 + 1), { headers });
+        });
+        await assert.rejects(syncGameEvents(game), /exceeds the 5 MB calendar size limit/);
+        assert.equal(calls, 1);
+    });
+}
+
+test('database requests receive a timeout signal before any mutation', async t => {
+    const controller = new AbortController();
+    let timeouts = 0;
+    t.mock.method(AbortSignal, 'timeout', milliseconds => {
+        assert.equal(milliseconds, 20_000);
+        timeouts++;
+        return controller.signal;
+    });
+    let calls = 0;
+    t.mock.method(globalThis, 'fetch', async (url, options) => {
+        calls++;
+        assert.equal(options.signal, controller.signal);
+        if (calls === 1) return new Response(JSON.stringify({ activities: [event] }));
+        assert.equal(options.method, undefined);
+        controller.abort(new DOMException('Timed out', 'TimeoutError'));
+        options.signal.throwIfAborted();
+    });
+    await assert.rejects(syncGameEvents(game, { now }), { name: 'TimeoutError' });
+    assert.equal(calls, 2);
+    assert.equal(timeouts, 2);
+});
