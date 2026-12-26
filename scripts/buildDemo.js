@@ -55,8 +55,9 @@ export async function buildDemo({ basePath = DEMO_BASE_PATH, name = 'build', cat
     await write('demo/vendor/pglite/LICENSE', await readFile(join(vendor, 'LICENSE')));
     let html = await readFile(resolve(projectRoot, 'index.html'), 'utf8');
     html = html.replace(/<title>.*?<\/title>/, '<title>Gacha Management — Demonstração</title>')
-        .replace(/<script>[\s\S]*?<\/script>/, `<base href="${basePath}/">`)
-        .replace(/\s*<script src="https:\/\/cdn.jsdelivr.net\/npm\/@supabase\/supabase-js@2"><\/script>/, '')
+        .replace('<script src="js/baseHref.js"></script>', `<base href="${basePath}/">`)
+        .replace(/\s*<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@[^" ]+"[^>]*><\/script>/, '')
+        .replace(/\s*<meta http-equiv="Content-Security-Policy"[^>]*>/, '')
         .replace('src="js/index.js"', 'src="demo/bootstrap.js"')
         .replace('Calendário compartilhado dos banners, atualizado junto da publicação do site. Horários de Brasília (UTC−3), servidor América.',
             'Os exemplos começam na sua primeira visita e mudam ao restaurar. Horários exibidos em Brasília (UTC−3).')
