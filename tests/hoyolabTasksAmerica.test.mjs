@@ -95,6 +95,29 @@ test('preview abstains when different posts match one activity after quote norma
     assert.deepEqual(row.evidence.map(post => post.provenance.post_id), ['47893013', '999']);
 });
 
+test('preview abstains when exact and overlapping quote-variant editions share one post', () => {
+    const [activity] = quoteControl.snapshot.calendar.activities;
+    const overlapping = {
+        ...activity,
+        name: '‘En-Nah’ Into Your Lap',
+        startTime: '2026-12-24T10:00:00',
+        endTime: '2027-01-13T03:59:59',
+    };
+    for (const activities of [[activity, overlapping], [overlapping, activity]]) {
+        const rows = quoteRows(activities);
+        assert.equal(rows.length, 2);
+        assert.deepEqual(rows.map(row => row.current.name), activities.map(item => item.name));
+        for (const row of rows) {
+            assert.equal(row.proposed.status, 'ambiguous');
+            assert.equal(row.proposed.actionable, false);
+            assert.equal(row.proposed.start_at, 'unknown');
+            assert.equal(row.proposed.end_at, 'unknown');
+            assert.equal(row.proposed.provenance, null);
+            assert.deepEqual(row.evidence.map(post => post.provenance.post_id), ['47893013']);
+        }
+    }
+});
+
 test('preview quote matching preserves differences in game, edition, spelling and punctuation', () => {
     const [activity] = quoteControl.snapshot.calendar.activities;
     const laterEdition = {

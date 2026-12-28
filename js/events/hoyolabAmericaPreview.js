@@ -184,17 +184,22 @@ function summarizePost({ game, title, window, status, provenance }) {
     return { game, title, status, ...publicWindow(window), provenance };
 }
 
+const COLLISION_STATUSES = new Set(['paired', 'ambiguous', 'window-conflict']);
+
 function compareCandidates(candidates, game, posts) {
     const pairings = candidates.map(candidate => pair(candidate, game, posts));
     const candidateCountsByPost = new Map();
     for (const pairing of pairings) {
-        if (pairing.status !== 'paired' && pairing.status !== 'ambiguous') continue;
+        if (!COLLISION_STATUSES.has(pairing.status)) continue;
         const postIds = new Set(pairing.evidence.map(post => post.provenance.post_id));
         for (const id of postIds) candidateCountsByPost.set(id, (candidateCountsByPost.get(id) ?? 0) + 1);
     }
     return candidates.map((candidate, index) => {
         const pairing = pairings[index];
-        const sharedPost = pairing.status === 'paired' && candidateCountsByPost.get(pairing.evidence[0].provenance.post_id) > 1;
+        // Overlapping editions can yield both an exact pairing and a window conflict
+        // against the same post; neither edition has evidence sufficient to win.
+        const sharedPost = COLLISION_STATUSES.has(pairing.status)
+            && pairing.evidence.some(post => (candidateCountsByPost.get(post.provenance.post_id) ?? 0) > 1);
         return compareCandidate(candidate, sharedPost ? { ...pairing, status: 'ambiguous' } : pairing);
     });
 }
