@@ -1,0 +1,43 @@
+{
+  "capture": {
+    "feed_url": "https://starrailassistant.top/api/v1/activity/zzz-en-US.json",
+    "post_url": "https://bbs-api-os.hoyolab.com/community/post/wapi/getPostFull?post_id=47893013",
+    "post_fetched_at": "2026-12-27T16:58:52.837Z",
+    "note": "Wave 2 public capture. One activity and the post's duration excerpt."
+  },
+  "snapshot": {
+    "game": "zzz",
+    "label": "Wave 2 · recorte congelado do feed de dezembro",
+    "referenceTime": "2026-12-27T16:58:37.182Z",
+    "calendar": {
+      "activities": [
+        {
+          "name": "\"En-Nah\" Into Your Lap",
+          "startTime": "2026-12-23T10:00:00",
+          "endTime": "2027-01-12T03:59:59",
+          "cover": ""
+        }
+      ]
+    }
+  },
+  "postResults": [
+    {
+      "httpStatus": 200,
+      "payload": {
+        "retcode": 0,
+        "data": {
+          "post": {
+            "post": {
+              "post_id": "47893013",
+              "game_id": 8,
+              "subject": "\"'En-Nah' Into Your Lap\" Event Details",
+              "content": "en-us",
+              "lang": "en-us",
+              "structured_content": "[{\"insert\":\"Event Duration\"},{\"insert\":\"\\n\",\"attributes\":{\"header\":4}},{\"insert\":\"2026/12/23 10:00 (server time) – 2027/01/12 03:59 (server time)\\n\\nRequirements\"}]"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

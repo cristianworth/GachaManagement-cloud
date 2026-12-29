@@ -1,0 +1,700 @@
+{
+  "fixture": {
+    "path": "tests/fixtures/hoyolab-posts.json",
+    "captured_at": "2026-12-27T01:45:34.491Z"
+  },
+  "snapshots": [
+    {
+      "game": "zzz",
+      "label": "zzz-en-US.json",
+      "referenceTime": "2026-10-02T12:00:00Z",
+      "discovery_url": "https://starrailassistant.top/api/v1/activity/zzz-en-US.json",
+      "skipped": 2,
+      "current_source_offset": "+08:00",
+      "rows": [
+        {
+          "current": {
+            "source": "starrailassistant-zzz",
+            "external_id": "all-new program::2026-09-09T03:00:00.000Z",
+            "name": "All-New Program",
+            "type_name": null,
+            "source_start_at": "2026-09-09T03:00:00.000Z",
+            "proposed_start_at": "2026-09-09T03:00:00.000Z",
+            "source_end_at": "2026-10-19T19:59:59.000Z",
+            "proposed_end_at": "2026-10-20T08:59:59.000Z",
+            "cover_url": "https://i0.hdslb.com/bfs/new_dyn/7f0e984fd9e2fecae3f7d3e8244203db1636034895.jpg",
+            "review_reason": null
+          },
+          "proposed": {
+            "main_window": {
+              "start": "unknown",
+              "end": "unknown"
+            },
+            "start_tz": "unknown",
+            "end_tz": "unknown",
+            "source": "unknown",
+            "provenance": null,
+            "status": "no-post",
+            "actionable": false,
+            "start_at": "unknown",
+            "start_precision": "unknown",
+            "end_at": "unknown",
+            "end_precision": "unknown"
+          },
+          "diff": {
+            "start": {
+              "current": "2026-09-09T03:00:00.000Z",
+              "proposed": "unknown",
+              "delta_ms": null
+            },
+            "end": {
+              "current": "2026-10-20T08:59:59.000Z",
+              "proposed": "unknown",
+              "delta_ms": null
+            }
+          },
+          "evidence": []
+        },
+        {
+          "current": {
+            "source": "starrailassistant-zzz",
+            "external_id": "angels support operation::2026-09-09T03:00:00.000Z",
+            "name": "Angels Support Operation",
+            "type_name": null,
+            "source_start_at": "2026-09-09T03:00:00.000Z",
+            "proposed_start_at": "2026-09-09T03:00:00.000Z",
+            "source_end_at": "2026-11-29T19:59:59.000Z",
+            "proposed_end_at": "2026-11-30T08:59:59.000Z",
+            "cover_url": "https://i0.hdslb.com/bfs/new_dyn/4fc81e3958bba8fd02a1706912b79ec11636034895.jpg",
+            "review_reason": null
+          },
+          "proposed": {
+            "main_window": {
+              "start": "unknown",
+              "end": "unknown"
+            },
+            "start_tz": "unknown",
+            "end_tz": "unknown",
+            "source": "unknown",
+            "provenance": null,
+            "status": "no-post",
+            "actionable": false,
+            "start_at": "unknown",
+            "start_precision": "unknown",
+            "end_at": "unknown",
+            "end_precision": "unknown"
+          },
+          "diff": {
+            "start": {
+              "current": "2026-09-09T03:00:00.000Z",
+              "proposed": "unknown",
+              "delta_ms": null
+            },
+            "end": {
+              "current": "2026-11-30T08:59:59.000Z",
+              "proposed": "unknown",
+              "delta_ms": null
+            }
+          },
+          "evidence": []
+        },
+        {
+          "current": {
+            "source": "starrailassistant-zzz",
+            "external_id": "potential hypothesis: reforged in fire::2026-09-09T03:00:00.000Z",
+            "name": "Potential Hypothesis: Reforged in Fire",
+            "type_name": null,
+            "source_start_at": "2026-09-09T03:00:00.000Z",
+            "proposed_start_at": "2026-09-09T03:00:00.000Z",
+            "source_end_at": "2026-10-20T22:00:00.000Z",
+            "proposed_end_at": "2026-10-20T22:00:00.000Z",
+            "cover_url": "https://i0.hdslb.com/bfs/new_dyn/783902d6da24abc09d829b7f9dcaba291636034895.jpg",
+            "review_reason": "Prazo inicial usa o horário informado para Ásia; ajuste se o servidor América encerrar em outro horário."
+          },
+          "proposed": {
+            "main_window": {
+              "start": "unknown",
+              "end": "unknown"
+            },
+            "start_tz": "unknown",
+            "end_tz": "unknown",
+            "source": "unknown",
+            "provenance": null,
+            "status": "no-post",
+            "actionable": false,
+            "start_at": "unknown",
+            "start_precision": "unknown",
+            "end_at": "unknown",
+            "end_precision": "unknown"
+          },
+          "diff": {
+            "start": {
+              "current": "2026-09-09T03:00:00.000Z",
+              "proposed": "unknown",
+              "delta_ms": null
+            },
+            "end": {
+              "current": "2026-10-20T22:00:00.000Z",
+              "proposed": "unknown",
+              "delta_ms": null
+            }
+          },
+          "evidence": []
+        },
+        {
+          "current": {
+            "source": "starrailassistant-zzz",
+            "external_id": "clink, clank, pinball knight!::2026-09-10T02:00:00.000Z",
+            "name": "Clink, Clank, Pinball Knight!",
+            "type_name": null,
+            "source_start_at": "2026-09-10T02:00:00.000Z",
+            "proposed_start_at": "2026-09-10T02:00:00.000Z",
+            "source_end_at": "2026-10-18T19:59:59.000Z",
+            "proposed_end_at": "2026-10-19T08:59:59.000Z",
+            "cover_url": "https://i0.hdslb.com/bfs/new_dyn/ea9fe25be4181034ca91143efd2d6f5c1636034895.jpg",
+            "review_reason": null
+          },
+          "proposed": {
+            "main_window": {
+              "start": "unknown",
+              "end": "unknown"
+            },
+            "start_tz": "unknown",
+            "end_tz": "unknown",
+            "source": "unknown",
+            "provenance": null,
+            "status": "no-post",
+            "actionable": false,
+            "start_at": "unknown",
+            "start_precision": "unknown",
+            "end_at": "unknown",
+            "end_precision": "unknown"
+          },
+          "diff": {
+            "start": {
+              "current": "2026-09-10T02:00:00.000Z",
+              "proposed": "unknown",
+              "delta_ms": null
+            },
+            "end": {
+              "current": "2026-10-19T08:59:59.000Z",
+              "proposed": "unknown",
+              "delta_ms": null
+            }
+          },
+          "evidence": []
+        },
+        {
+          "current": {
+            "source": "starrailassistant-zzz",
+            "external_id": "shadow chase showdown::2026-09-16T02:00:00.000Z",
+            "name": "Shadow Chase Showdown",
+            "type_name": null,
+            "source_start_at": "2026-09-16T02:00:00.000Z",
+            "proposed_start_at": "2026-09-16T02:00:00.000Z",
+            "source_end_at": "2026-10-04T19:59:59.000Z",
+            "proposed_end_at": "2026-10-05T08:59:59.000Z",
+            "cover_url": null,
+            "review_reason": null
+          },
+          "proposed": {
+            "main_window": {
+              "start": "unknown",
+              "end": "unknown"
+            },
+            "start_tz": "unknown",
+            "end_tz": "unknown",
+            "source": "unknown",
+            "provenance": null,
+            "status": "no-post",
+            "actionable": false,
+            "start_at": "unknown",
+            "start_precision": "unknown",
+            "end_at": "unknown",
+            "end_precision": "unknown"
+          },
+          "diff": {
+            "start": {
+              "current": "2026-09-16T02:00:00.000Z",
+              "proposed": "unknown",
+              "delta_ms": null
+            },
+            "end": {
+              "current": "2026-10-05T08:59:59.000Z",
+              "proposed": "unknown",
+              "delta_ms": null
+            }
+          },
+          "evidence": []
+        },
+        {
+          "current": {
+            "source": "starrailassistant-zzz",
+            "external_id": "surprise screening plan::2026-09-23T02:00:00.000Z",
+            "name": "Surprise Screening Plan",
+            "type_name": null,
+            "source_start_at": "2026-09-23T02:00:00.000Z",
+            "proposed_start_at": "2026-09-23T02:00:00.000Z",
+            "source_end_at": "2026-10-19T19:59:59.000Z",
+            "proposed_end_at": "2026-10-20T08:59:59.000Z",
+            "cover_url": null,
+            "review_reason": null
+          },
+          "proposed": {
+            "main_window": {
+              "start": "2026/09/23 10:00",
+              "end": "2026/10/20 03:59"
+            },
+            "start_tz": "Server Time",
+            "end_tz": "Server Time",
+            "source": "getPostFull",
+            "provenance": {
+              "source": "getPostFull",
+              "post_id": "46771693",
+              "url": "https://bbs-api-os.hoyolab.com/community/post/wapi/getPostFull?post_id=46771693",
+              "http_status": null,
+              "retcode": null,
+              "text_field": "structured_content"
+            },
+            "status": "paired",
+            "actionable": true,
+            "start_at": "2026-09-23T15:00:00.000Z",
+            "start_precision": "getPostFull-minute+StarRailAssistant-second",
+            "end_at": "2026-10-20T08:59:59.000Z",
+            "end_precision": "getPostFull-minute+StarRailAssistant-second"
+          },
+          "diff": {
+            "start": {
+              "current": "2026-09-23T02:00:00.000Z",
+              "proposed": "2026-09-23T15:00:00.000Z",
+              "delta_ms": 46800000
+            },
+            "end": {
+              "current": "2026-10-20T08:59:59.000Z",
+              "proposed": "2026-10-20T08:59:59.000Z",
+              "delta_ms": 0
+            }
+          },
+          "evidence": [
+            {
+              "game": "zzz",
+              "title": "\"Surprise Screening Plan\" Event Details",
+              "status": "window-found",
+              "main_window": {
+                "start": "2026/09/23 10:00",
+                "end": "2026/10/20 03:59"
+              },
+              "start_tz": "Server Time",
+              "end_tz": "Server Time",
+              "provenance": {
+                "source": "getPostFull",
+                "post_id": "46771693",
+                "url": "https://bbs-api-os.hoyolab.com/community/post/wapi/getPostFull?post_id=46771693",
+                "http_status": null,
+                "retcode": null,
+                "text_field": "structured_content"
+              }
+            }
+          ]
+        },
+        {
+          "current": {
+            "source": "starrailassistant-zzz",
+            "external_id": "diary of an orbie parent::2026-09-30T02:00:00.000Z",
+            "name": "Diary of an Orbie Parent",
+            "type_name": null,
+            "source_start_at": "2026-09-30T02:00:00.000Z",
+            "proposed_start_at": "2026-09-30T02:00:00.000Z",
+            "source_end_at": "2026-10-18T19:59:59.000Z",
+            "proposed_end_at": "2026-10-19T08:59:59.000Z",
+            "cover_url": null,
+            "review_reason": null
+          },
+          "proposed": {
+            "main_window": {
+              "start": "2026/09/30 10:00",
+              "end": "2026/10/19 03:59"
+            },
+            "start_tz": "Server Time",
+            "end_tz": "Server Time",
+            "source": "getPostFull",
+            "provenance": {
+              "source": "getPostFull",
+              "post_id": "46864094",
+              "url": "https://bbs-api-os.hoyolab.com/community/post/wapi/getPostFull?post_id=46864094",
+              "http_status": null,
+              "retcode": null,
+              "text_field": "structured_content"
+            },
+            "status": "paired",
+            "actionable": true,
+            "start_at": "2026-09-30T15:00:00.000Z",
+            "start_precision": "getPostFull-minute+StarRailAssistant-second",
+            "end_at": "2026-10-19T08:59:59.000Z",
+            "end_precision": "getPostFull-minute+StarRailAssistant-second"
+          },
+          "diff": {
+            "start": {
+              "current": "2026-09-30T02:00:00.000Z",
+              "proposed": "2026-09-30T15:00:00.000Z",
+              "delta_ms": 46800000
+            },
+            "end": {
+              "current": "2026-10-19T08:59:59.000Z",
+              "proposed": "2026-10-19T08:59:59.000Z",
+              "delta_ms": 0
+            }
+          },
+          "evidence": [
+            {
+              "game": "zzz",
+              "title": "\"Diary of an Orbie Parent\" Event Details",
+              "status": "window-found",
+              "main_window": {
+                "start": "2026/09/30 10:00",
+                "end": "2026/10/19 03:59"
+              },
+              "start_tz": "Server Time",
+              "end_tz": "Server Time",
+              "provenance": {
+                "source": "getPostFull",
+                "post_id": "46864094",
+                "url": "https://bbs-api-os.hoyolab.com/community/post/wapi/getPostFull?post_id=46864094",
+                "http_status": null,
+                "retcode": null,
+                "text_field": "structured_content"
+              }
+            }
+          ]
+        },
+        {
+          "current": {
+            "source": "starrailassistant-zzz",
+            "external_id": "\"en-nah\" into your lap::2026-09-30T02:00:00.000Z",
+            "name": "\"En-Nah\" Into Your Lap",
+            "type_name": null,
+            "source_start_at": "2026-09-30T02:00:00.000Z",
+            "proposed_start_at": "2026-09-30T02:00:00.000Z",
+            "source_end_at": "2026-10-19T19:59:59.000Z",
+            "proposed_end_at": "2026-10-20T08:59:59.000Z",
+            "cover_url": null,
+            "review_reason": null
+          },
+          "proposed": {
+            "main_window": {
+              "start": "unknown",
+              "end": "unknown"
+            },
+            "start_tz": "unknown",
+            "end_tz": "unknown",
+            "source": "unknown",
+            "provenance": null,
+            "status": "no-post",
+            "actionable": false,
+            "start_at": "unknown",
+            "start_precision": "unknown",
+            "end_at": "unknown",
+            "end_precision": "unknown"
+          },
+          "diff": {
+            "start": {
+              "current": "2026-09-30T02:00:00.000Z",
+              "proposed": "unknown",
+              "delta_ms": null
+            },
+            "end": {
+              "current": "2026-10-20T08:59:59.000Z",
+              "proposed": "unknown",
+              "delta_ms": null
+            }
+          },
+          "evidence": []
+        },
+        {
+          "current": {
+            "source": "starrailassistant-zzz",
+            "external_id": "chronicles of the hobbling crow::2026-10-03T02:00:00.000Z",
+            "name": "Chronicles of the Hobbling Crow",
+            "type_name": null,
+            "source_start_at": "2026-10-03T02:00:00.000Z",
+            "proposed_start_at": "2026-10-03T02:00:00.000Z",
+            "source_end_at": "2026-10-18T19:59:59.000Z",
+            "proposed_end_at": "2026-10-19T08:59:59.000Z",
+            "cover_url": null,
+            "review_reason": null
+          },
+          "proposed": {
+            "main_window": {
+              "start": "2026/10/03 10:00",
+              "end": "2026/10/19 03:59"
+            },
+            "start_tz": "Server Time",
+            "end_tz": "Server Time",
+            "source": "getPostFull",
+            "provenance": {
+              "source": "getPostFull",
+              "post_id": "46913357",
+              "url": "https://bbs-api-os.hoyolab.com/community/post/wapi/getPostFull?post_id=46913357",
+              "http_status": null,
+              "retcode": null,
+              "text_field": "structured_content"
+            },
+            "status": "paired",
+            "actionable": true,
+            "start_at": "2026-10-03T15:00:00.000Z",
+            "start_precision": "getPostFull-minute+StarRailAssistant-second",
+            "end_at": "2026-10-19T08:59:59.000Z",
+            "end_precision": "getPostFull-minute+StarRailAssistant-second"
+          },
+          "diff": {
+            "start": {
+              "current": "2026-10-03T02:00:00.000Z",
+              "proposed": "2026-10-03T15:00:00.000Z",
+              "delta_ms": 46800000
+            },
+            "end": {
+              "current": "2026-10-19T08:59:59.000Z",
+              "proposed": "2026-10-19T08:59:59.000Z",
+              "delta_ms": 0
+            }
+          },
+          "evidence": [
+            {
+              "game": "zzz",
+              "title": "\"Chronicles of the Hobbling Crow\" Event Details",
+              "status": "window-found",
+              "main_window": {
+                "start": "2026/10/03 10:00",
+                "end": "2026/10/19 03:59"
+              },
+              "start_tz": "Server Time",
+              "end_tz": "Server Time",
+              "provenance": {
+                "source": "getPostFull",
+                "post_id": "46913357",
+                "url": "https://bbs-api-os.hoyolab.com/community/post/wapi/getPostFull?post_id=46913357",
+                "http_status": null,
+                "retcode": null,
+                "text_field": "structured_content"
+              }
+            }
+          ]
+        },
+        {
+          "current": {
+            "source": "starrailassistant-zzz",
+            "external_id": "data bounty: combat simulation::2026-10-13T20:00:00.000Z",
+            "name": "Data Bounty: Combat Simulation",
+            "type_name": null,
+            "source_start_at": "2026-10-13T20:00:00.000Z",
+            "proposed_start_at": "2026-10-14T09:00:00.000Z",
+            "source_end_at": "2026-10-18T19:59:59.000Z",
+            "proposed_end_at": "2026-10-19T08:59:59.000Z",
+            "cover_url": null,
+            "review_reason": null
+          },
+          "proposed": {
+            "main_window": {
+              "start": "unknown",
+              "end": "unknown"
+            },
+            "start_tz": "unknown",
+            "end_tz": "unknown",
+            "source": "unknown",
+            "provenance": null,
+            "status": "no-post",
+            "actionable": false,
+            "start_at": "unknown",
+            "start_precision": "unknown",
+            "end_at": "unknown",
+            "end_precision": "unknown"
+          },
+          "diff": {
+            "start": {
+              "current": "2026-10-14T09:00:00.000Z",
+              "proposed": "unknown",
+              "delta_ms": null
+            },
+            "end": {
+              "current": "2026-10-19T08:59:59.000Z",
+              "proposed": "unknown",
+              "delta_ms": null
+            }
+          },
+          "evidence": []
+        }
+      ]
+    }
+  ],
+  "posts": [
+    {
+      "game": "zzz",
+      "title": "\"Surprise Screening Plan\" Event Details",
+      "status": "window-found",
+      "main_window": {
+        "start": "2026/09/23 10:00",
+        "end": "2026/10/20 03:59"
+      },
+      "start_tz": "Server Time",
+      "end_tz": "Server Time",
+      "provenance": {
+        "source": "getPostFull",
+        "post_id": "46771693",
+        "url": "https://bbs-api-os.hoyolab.com/community/post/wapi/getPostFull?post_id=46771693",
+        "http_status": null,
+        "retcode": null,
+        "text_field": "structured_content"
+      }
+    },
+    {
+      "game": "zzz",
+      "title": "\"Diary of an Orbie Parent\" Event Details",
+      "status": "window-found",
+      "main_window": {
+        "start": "2026/09/30 10:00",
+        "end": "2026/10/19 03:59"
+      },
+      "start_tz": "Server Time",
+      "end_tz": "Server Time",
+      "provenance": {
+        "source": "getPostFull",
+        "post_id": "46864094",
+        "url": "https://bbs-api-os.hoyolab.com/community/post/wapi/getPostFull?post_id=46864094",
+        "http_status": null,
+        "retcode": null,
+        "text_field": "structured_content"
+      }
+    },
+    {
+      "game": "zzz",
+      "title": "\"Chronicles of the Hobbling Crow\" Event Details",
+      "status": "window-found",
+      "main_window": {
+        "start": "2026/10/03 10:00",
+        "end": "2026/10/19 03:59"
+      },
+      "start_tz": "Server Time",
+      "end_tz": "Server Time",
+      "provenance": {
+        "source": "getPostFull",
+        "post_id": "46913357",
+        "url": "https://bbs-api-os.hoyolab.com/community/post/wapi/getPostFull?post_id=46913357",
+        "http_status": null,
+        "retcode": null,
+        "text_field": "structured_content"
+      }
+    }
+  ],
+  "quote_control": {
+    "fixture": "tests/fixtures/hoyolab-zzz-quote-control.json",
+    "capture": {
+      "feed_url": "https://starrailassistant.top/api/v1/activity/zzz-en-US.json",
+      "post_url": "https://bbs-api-os.hoyolab.com/community/post/wapi/getPostFull?post_id=47893013",
+      "post_fetched_at": "2026-12-27T16:58:52.837Z",
+      "note": "Wave 2 public capture. One activity and the post's duration excerpt."
+    },
+    "snapshots": [
+      {
+        "game": "zzz",
+        "label": "Wave 2 · recorte congelado do feed de dezembro",
+        "referenceTime": "2026-12-27T16:58:37.182Z",
+        "discovery_url": "https://starrailassistant.top/api/v1/activity/zzz-en-US.json",
+        "skipped": 0,
+        "current_source_offset": "+08:00",
+        "rows": [
+          {
+            "current": {
+              "source": "starrailassistant-zzz",
+              "external_id": "\"en-nah\" into your lap::2026-12-23T02:00:00.000Z",
+              "name": "\"En-Nah\" Into Your Lap",
+              "type_name": null,
+              "source_start_at": "2026-12-23T02:00:00.000Z",
+              "proposed_start_at": "2026-12-23T02:00:00.000Z",
+              "source_end_at": "2027-01-11T19:59:59.000Z",
+              "proposed_end_at": "2027-01-12T08:59:59.000Z",
+              "cover_url": null,
+              "review_reason": null
+            },
+            "proposed": {
+              "main_window": {
+                "start": "2026/12/23 10:00",
+                "end": "2027/01/12 03:59"
+              },
+              "start_tz": "Server Time",
+              "end_tz": "Server Time",
+              "source": "getPostFull",
+              "provenance": {
+                "source": "getPostFull",
+                "post_id": "47893013",
+                "url": "https://bbs-api-os.hoyolab.com/community/post/wapi/getPostFull?post_id=47893013",
+                "http_status": 200,
+                "retcode": 0,
+                "text_field": "structured_content"
+              },
+              "status": "paired",
+              "actionable": true,
+              "start_at": "2026-12-23T15:00:00.000Z",
+              "start_precision": "getPostFull-minute+StarRailAssistant-second",
+              "end_at": "2027-01-12T08:59:59.000Z",
+              "end_precision": "getPostFull-minute+StarRailAssistant-second"
+            },
+            "diff": {
+              "start": {
+                "current": "2026-12-23T02:00:00.000Z",
+                "proposed": "2026-12-23T15:00:00.000Z",
+                "delta_ms": 46800000
+              },
+              "end": {
+                "current": "2027-01-12T08:59:59.000Z",
+                "proposed": "2027-01-12T08:59:59.000Z",
+                "delta_ms": 0
+              }
+            },
+            "evidence": [
+              {
+                "game": "zzz",
+                "title": "\"'En-Nah' Into Your Lap\" Event Details",
+                "status": "window-found",
+                "main_window": {
+                  "start": "2026/12/23 10:00",
+                  "end": "2027/01/12 03:59"
+                },
+                "start_tz": "Server Time",
+                "end_tz": "Server Time",
+                "provenance": {
+                  "source": "getPostFull",
+                  "post_id": "47893013",
+                  "url": "https://bbs-api-os.hoyolab.com/community/post/wapi/getPostFull?post_id=47893013",
+                  "http_status": 200,
+                  "retcode": 0,
+                  "text_field": "structured_content"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "posts": [
+      {
+        "game": "zzz",
+        "title": "\"'En-Nah' Into Your Lap\" Event Details",
+        "status": "window-found",
+        "main_window": {
+          "start": "2026/12/23 10:00",
+          "end": "2027/01/12 03:59"
+        },
+        "start_tz": "Server Time",
+        "end_tz": "Server Time",
+        "provenance": {
+          "source": "getPostFull",
+          "post_id": "47893013",
+          "url": "https://bbs-api-os.hoyolab.com/community/post/wapi/getPostFull?post_id=47893013",
+          "http_status": 200,
+          "retcode": 0,
+          "text_field": "structured_content"
+        }
+      }
+    ]
+  }
+}

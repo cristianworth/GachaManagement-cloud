@@ -1,0 +1,27 @@
+{
+  "capturedAt": "2026-12-27T01:45:34.491Z",
+  "source": "bbs-api-os.hoyolab.com/community/post/wapi/getPostFull",
+  "posts": {
+    "46771693": {
+      "post_id": "46771693",
+      "game_id": 8,
+      "subject": "\"Surprise Screening Plan\" Event Details",
+      "url": "https://www.hoyolab.com/article/46771693",
+      "structured_content": "[{\"insert\":\"Event Duration\"},{\"insert\":\"\\n\",\"attributes\":{\"header\":4}},{\"insert\":\"2026/09/23 10:00 (server time) – 2026/10/20 03:59 (server time)\\n\\nRequirements\"},{\"insert\":\"\\n\",\"attributes\":{\"header\":4}},{\"insert\":\"Reach Inter-Knot Lv. 5, and unlock the Event feature in the Main Story Prologue \\\"The Hare and the Proxy\\\"\\n\\nEvent Details\"},{\"insert\":\"\\n\",\"attributes\":{\"header\":4}},{\"insert\":\"• During the \\\"Surprise Screening Plan\\\" event, accumulate login days to receive an Angels of Delusion limited outfit of your choice (choose from Nangong Yu: Heartfelt Support, Aria: Cuteness Loading, or Sunna: Delusions in Business), the event-exclusive avatar \\\"Eous's New Avatar\\\", Polychromes, and more!\\n※ Each outfit can only be claimed once per Proxy and cannot be claimed repeatedly. Proxies who do not yet own Sunna, Aria, or Nangong Yu can still claim the outfit. Once obtained, the outfits can be viewed in the Agent's outfits menu.\\n• After meeting the cumulative login requirements, Proxies must claim the corresponding rewards on the \\\"Surprise Screening Plan\\\" event page.\\n• After all rewards are claimed, the event page will be closed at 04:00 on the following day (server time).\\n\\n\"},{\"insert\":{\"image\":\"https://upload-os-bbs.hoyolab.com/upload/2026/09/20/0/82aee37a5f538abe617dca3d87028b8e_4688184505668924170.jpeg\"},\"attributes\":{\"align\":\"img-center\",\"height\":1080,\"width\":1920,\"size\":\"228561\"}},{\"insert\":\"\\n\"}]"
+    },
+    "46864094": {
+      "post_id": "46864094",
+      "game_id": 8,
+      "subject": "\"Diary of an Orbie Parent\" Event Details",
+      "url": "https://www.hoyolab.com/article/46864094",
+      "structured_content": "[{\"insert\":\"Event Duration\"},{\"insert\":\"\\n\",\"attributes\":{\"header\":4}},{\"insert\":\"2026/09/30 10:00 (server time) – 2026/10/19 03:59 (server time)\\n\\nRequirements\"},{\"insert\":\"\\n\",\"attributes\":{\"header\":4}},{\"insert\":\"Reach Inter-Knot Lv. 20 and complete Main Story Chapter 1 - Intermission to participate\\n\\nEvent Details\"},{\"insert\":\"\\n\",\"attributes\":{\"header\":4}},{\"insert\":\"• During the event, Proxies will receive a game console called Orbie-volution to kick off an exclusive Orbie upgrade plan.\\n• Proxies can obtain 2 Grub from daily login, and obtain 1 Grub by consuming 30 Battery Charge daily, for a total of 3 Grub per day.\\n• Complete the limited-time reward missions during the event to obtain Polychromes, the title \\\"Chosen Zookeeper\\\", and various upgrade materials.\\n※ Complete Form pets will be carried over to subsequent events in this series. Pets that have not been fully upgraded during the event period will not retain their upgrade progress.\\n\\n\"},{\"insert\":{\"image\":\"https://upload-os-bbs.hoyolab.com/upload/2026/09/25/0/033555ac5c2a232cac7d89a433038deb_465779436057506297.jpeg\"},\"attributes\":{\"align\":\"img-center\",\"height\":1080,\"width\":1920,\"size\":\"403160\"}},{\"insert\":\"\\n\"}]"
+    },
+    "46913357": {
+      "post_id": "46913357",
+      "game_id": 8,
+      "subject": "\"Chronicles of the Hobbling Crow\" Event Details",
+      "url": "https://www.hoyolab.com/article/46913357",
+      "structured_content": "[{\"insert\":\"Event Duration\"},{\"insert\":\"\\n\",\"attributes\":{\"header\":4}},{\"insert\":\"2026/10/03 10:00 (server time) – 2026/10/19 03:59 (server time)\\n\\nRequirements\"},{\"insert\":\"\\n\",\"attributes\":{\"header\":4}},{\"insert\":\"Reach Inter-Knot Lv. 20 and complete Main Story Chapter 1 - Intermission to participate\\n\\nGameplay Details\"},{\"insert\":\"\\n\",\"attributes\":{\"header\":4}},{\"insert\":\"• During the event, the Proxy will team up with Crowe and Hobble from the detective agency to investigate and uncover the truth behind a Carrot smuggling case.\\n• The event includes 5 commission incidents: \\\"Secret Contact,\\\" \\\"Logistics Spy,\\\" \\\"Port of Entry Investigation,\\\" \\\"Boo-Controlled Arrest,\\\" and \\\"Pins and Truth.\\\" Complete the previous commission incident and reach the specified time to unlock the next one.\\n• Complete the event commissions to obtain Polychromes, Boopons, and upgrade materials as rewards.\\n\\n\"},{\"insert\":{\"image\":\"https://upload-os-bbs.hoyolab.com/upload/2026/09/25/0/c573af763bf6396c7ce4d1358486187e_1824128897089227912.jpeg\"},\"attributes\":{\"align\":\"img-center\",\"height\":1080,\"width\":1920,\"size\":\"315939\"}},{\"insert\":\"\\n\"}]"
+    }
+  }
+}
