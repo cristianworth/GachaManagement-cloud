@@ -11,7 +11,7 @@ export const demoImagePath = `img/demo-events/${demoImageHash}.png`;
 export function demoCatalogue({now = DEMO_CLOCK, revision = 'a'.repeat(64)} = {}) {
     return {schemaVersion:1,revision,generatedAt:new Date(now).toISOString(),images:[],games:EVENT_GAMES.map(game=>({
         key:game.key,source:game.source,url:game.url,available:true,retained:false,capturedAt:new Date(now).toISOString(),events:[{
-            source:game.source,external_id:`sample-${game.key}::2099-01-01T09:00:00.000Z`,name:`API sample ${game.abbreviation}`,
+            source:game.source,external_id:`sample-${game.key}::2099-01-01T09:00:00.000Z`,name:`Missão de exploração (${game.abbreviation})`,
             source_start_at:'2099-01-01T09:00:00.000Z',source_end_at:'2099-01-10T08:59:59.000Z',
             proposed_start_at:'2099-01-01T09:00:00.000Z',proposed_end_at:'2099-01-10T08:59:59.000Z',
             cover_url:demoImagePath,review_reason:null,
