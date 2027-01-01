@@ -1,0 +1,197 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import {
+    EVENT_GAME_CATALOG,
+    EVENT_GAMES,
+    getCatalogGame,
+    getEventGame,
+} from '../js/events/eventGames.js';
+import { allGames } from '../js/data/Game.js';
+import {
+    BANNER_GAMES,
+    validateBannerCatalogue,
+    bannerPhasesFromData,
+} from '../js/utils/bannerCatalogue.js';
+import { getGameDailyCycleStart } from '../js/utils/gameDailyState.js';
+import { normalizeStarRailAssistantActivities } from '../js/events/starRailAssistant.js';
+import { resolveWuwaTimes } from '../js/events/wuwa.js';
+import { resolveNteTimes } from '../js/events/nte.js';
+
+const execFileAsync = promisify(execFile);
+
+function isStrictHttpsUrl(value) {
+    try {
+        const url = new URL(value);
+        return url.protocol === 'https:' && Boolean(url.hostname) && !url.username && !url.password && !/\s/.test(value);
+    } catch {
+        return false;
+    }
+}
+
+test('API catalog entries preserve unique identifiers, HTTPS endpoints and edition identity', () => {
+    assert.ok(EVENT_GAME_CATALOG.length >= 5);
+    assert.deepEqual(
+        EVENT_GAMES,
+        EVENT_GAME_CATALOG.filter(game => game.status === 'active'),
+    );
+
+    const keys = new Set();
+    const abbreviations = new Set();
+    const sources = new Set();
+    const apiKeys = new Set();
+    const urls = new Set();
+
+    for (const game of EVENT_GAME_CATALOG) {
+        assert.ok(game.key && typeof game.key === 'string');
+        assert.ok(game.name && typeof game.name === 'string');
+        assert.ok(game.abbreviation && typeof game.abbreviation === 'string');
+        assert.ok(game.source && typeof game.source === 'string');
+        assert.ok(game.apiKey && typeof game.apiKey === 'string');
+        assert.equal(game.identity, 'edition');
+        assert.equal(game.cleanupExpired, true);
+        assert.ok(isStrictHttpsUrl(game.url), `${game.key}: url must be strict HTTPS`);
+        assert.equal(game.url, `https://starrailassistant.top/api/v1/activity/${game.apiKey}-en-US.json`);
+
+        assert.equal(keys.has(game.key), false, `Duplicate catalog key: ${game.key}`);
+        assert.equal(abbreviations.has(game.abbreviation), false, `Duplicate abbreviation: ${game.abbreviation}`);
+        assert.equal(sources.has(game.source), false, `Duplicate source: ${game.source}`);
+        assert.equal(apiKeys.has(game.apiKey), false, `Duplicate apiKey: ${game.apiKey}`);
+        assert.equal(urls.has(game.url), false, `Duplicate url: ${game.url}`);
+
+        keys.add(game.key);
+        abbreviations.add(game.abbreviation);
+        sources.add(game.source);
+        apiKeys.add(game.apiKey);
+        urls.add(game.url);
+
+        if (game.timePolicy) {
+            assert.ok(isStrictHttpsUrl(game.referenceUrl), `${game.key}: timePolicy entries require a valid HTTPS referenceUrl`);
+        }
+
+        assert.equal(getCatalogGame(game.key), game);
+        if (game.status === 'active') {
+            assert.equal(getEventGame(game.key), game);
+        } else {
+            assert.throws(() => getEventGame(game.key), /Unsupported event game/);
+        }
+    }
+
+    assert.throws(() => getCatalogGame('unknown-game'), /Unsupported catalog game/);
+    assert.throws(() => getEventGame('unknown-game'), /Unsupported event game/);
+});
+
+test('active API games stay aligned with BANNER_GAMES and Game presets with valid stamina parameters', () => {
+    const presetAbbreviations = new Set();
+    for (const preset of allGames) {
+        assert.ok(preset.abbreviation, 'Every preset game needs an abbreviation');
+        assert.equal(presetAbbreviations.has(preset.abbreviation), false, `Duplicate preset abbreviation: ${preset.abbreviation}`);
+        presetAbbreviations.add(preset.abbreviation);
+        assert.ok(Number.isFinite(preset.capStamina) && preset.capStamina > 0, `${preset.abbreviation}: capStamina must be positive`);
+        assert.ok(Number.isFinite(preset.staminaPerMinute) && preset.staminaPerMinute > 0, `${preset.abbreviation}: staminaPerMinute must be positive`);
+    }
+
+    for (const apiGame of EVENT_GAMES) {
+        const bannerGame = BANNER_GAMES.find(entry => entry.abbreviation === apiGame.abbreviation);
+        assert.ok(bannerGame, `${apiGame.abbreviation} must be registered in BANNER_GAMES`);
+        assert.equal(bannerGame.name, apiGame.name);
+
+        const preset = allGames.find(entry => entry.abbreviation === apiGame.abbreviation);
+        assert.ok(preset, `${apiGame.abbreviation} must have a preset in allGames`);
+        assert.equal(preset.description, apiGame.name);
+    }
+});
+
+test('daily reset cycles use fixed UTC server offsets and personal fallback without DST drift', () => {
+    // Fixed UTC instants during Northern Hemisphere DST (2026-07-15) and standard time (2026-12-15).
+    for (const datePrefix of ['2026-07-15', '2026-12-15']) {
+        for (const abbreviation of ['GI', 'HSR', 'ZZZ', 'WuWa', 'AE', 'CUSTOM']) {
+            assert.equal(
+                getGameDailyCycleStart(abbreviation, `${datePrefix}T08:59:59Z`),
+                getGameDailyCycleStart(abbreviation, `${datePrefix}T09:00:00Z`) === `${datePrefix}T09:00:00.000Z`
+                    ? new Date(Date.parse(`${datePrefix}T09:00:00Z`) - 86_400_000).toISOString()
+                    : null,
+            );
+            assert.equal(getGameDailyCycleStart(abbreviation, `${datePrefix}T09:00:00Z`), `${datePrefix}T09:00:00.000Z`);
+        }
+        assert.equal(getGameDailyCycleStart('NTE', `${datePrefix}T10:00:00Z`), `${datePrefix}T10:00:00.000Z`);
+    }
+});
+
+test('regional time policies keep unconfirmed editions in review while legacy feeds preserve fallback heuristics', () => {
+    const unknownCalendar = {
+        activities: [
+            {
+                name: 'Unverified Regional Event',
+                startTime: '2026-11-01T04:00:00',
+                endTime: '2026-11-15T03:59:59',
+                cover: 'https://example.org/cover.png',
+            },
+            {
+                name: 'Midday Asia Event',
+                startTime: '2026-11-01T12:00:00',
+                endTime: '2026-11-15T15:59:59',
+                cover: 'https://example.org/cover2.png',
+            },
+        ],
+    };
+    const now = Date.parse('2026-11-02T00:00:00Z');
+
+    for (const resolver of [resolveWuwaTimes, resolveNteTimes]) {
+        const { events } = normalizeStarRailAssistantActivities(unknownCalendar, now, { resolveTimes: resolver });
+        assert.equal(events.length, 2);
+        for (const event of events) {
+            assert.equal(event.proposedStartAt, null);
+            assert.equal(event.proposedEndAt, null);
+            assert.ok(event.reviewReason && event.reviewReason.length > 0);
+        }
+    }
+
+    const legacy = normalizeStarRailAssistantActivities(unknownCalendar, now);
+    assert.equal(legacy.events[0].proposedStartAt, '2026-11-01T09:00:00.000Z');
+    assert.equal(legacy.events[0].proposedEndAt, '2026-11-15T08:59:59.000Z');
+    assert.equal(legacy.events[0].reviewReason, null);
+    assert.equal(legacy.events[1].proposedEndAt, '2026-11-15T07:59:59.000Z');
+    assert.match(legacy.events[1].reviewReason, /Ásia/);
+});
+
+test('banner catalogue validation and validateBanners script enforce explicit offsets, HTTPS sources and non-overlapping phases', async () => {
+    for (const game of BANNER_GAMES) {
+        const raw = JSON.parse(await readFile(new URL(`../js/data/banners/${game.file}`, import.meta.url), 'utf8'));
+        const phases = bannerPhasesFromData(raw, game);
+        assert.ok(phases.length > 0, `${game.abbreviation}: banner catalogue must not be empty`);
+        for (const phase of phases) {
+            assert.match(phase.starts_at, /(?:Z|[+-]\d\d:\d\d)$/);
+            assert.match(phase.ends_at, /(?:Z|[+-]\d\d:\d\d)$/);
+            assert.ok(phase.sources.every(isStrictHttpsUrl));
+        }
+    }
+
+    const basePhase = {
+        id: 'gi-9.9-phase-1',
+        version: '9.9',
+        phase: 1,
+        starts_at: '2026-11-01T09:00:00Z',
+        ends_at: '2026-11-21T08:59:59Z',
+        sources: ['https://example.org/banner'],
+        characters: [{ name: 'Test Character' }],
+    };
+
+    assert.throws(() => validateBannerCatalogue([{ ...basePhase, starts_at: '2026-11-01T09:00:00' }], 'GI'));
+    assert.throws(() => validateBannerCatalogue([{ ...basePhase, starts_at: '2026-02-30T09:00:00Z' }], 'GI'));
+    assert.throws(() => validateBannerCatalogue([{ ...basePhase, sources: ['https://user:pass@example.org/banner'] }], 'GI'));
+    assert.throws(() => validateBannerCatalogue([basePhase, structuredClone(basePhase)], 'GI'));
+    assert.throws(
+        () => validateBannerCatalogue([
+            basePhase,
+            { ...basePhase, id: 'gi-9.9-phase-2', phase: 2, starts_at: '2026-11-20T09:00:00Z', ends_at: '2026-12-10T08:59:59Z' },
+        ], 'GI'),
+        /sobrepõe/,
+    );
+
+    const { stdout } = await execFileAsync(process.execPath, ['scripts/validateBanners.js']);
+    assert.match(stdout, /5 jogos e \d+ fases válidas\./);
+    await assert.rejects(execFileAsync(process.execPath, ['scripts/validateBanners.js', 'UNKNOWN']));
+});
