@@ -121,7 +121,7 @@ for (const migrated of [false, true]) test(`Personal batch selection as anon: ${
         await rpc(db,'create_profile_task_batch',['demo',null,clock]);
         assert.equal((await tasks(db,'demo')).find(x=>x.id===theater.id).cover_url,'https://example.com/custom.png');
         assert.equal((await tasks(db,'demo')).find(x=>x.id===abyss.id).cover_url,null);
-        await rpc(db,'reset_application_data');assert.equal((await db.query('select count(*)::int n from profile_task_batch_decisions')).rows[0].n,0);
+        await db.exec('reset role; select public.reset_application_data(); set role anon;');assert.equal((await db.query('select count(*)::int n from profile_task_batch_decisions')).rows[0].n,0);
     });
 });
 

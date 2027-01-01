@@ -102,7 +102,7 @@ for (const migrated of [false, true]) test(`Extra challenge decisions: ${migrate
 
     await scenario('Explicit reset clears per-definition decisions and allows all fourteen tasks after reseeding', async () => {
         await batch(db);
-        await rpc(db, 'reset_application_data');
+        await db.exec('reset role; select public.reset_application_data(); set role anon;');
         assert.equal((await db.query('select count(*)::int as count from profile_task_batch_items')).rows[0].count, 0);
         await db.exec(await readProjectFile('db/seed.sql'));
         const ids = (await db.query('select id from games')).rows.map(g => g.id);

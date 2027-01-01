@@ -87,10 +87,12 @@ begin
         exception when raise_exception then
             if SQLERRM <> 'O jogo do candidato não corresponde à fonte.' then raise; end if;
         end;
-        delete from public.event_candidates where id in (v_candidate, v_missing);
     end loop;
 end;
 $$;
+rollback;
+begin;
+set local role anon;
 -- Identical names in different games remain isolated when importing one source.
 do $$
 declare

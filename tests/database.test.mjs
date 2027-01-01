@@ -33,6 +33,38 @@ for (const migrated of [false, true]) test(`${migrated ? 'Upgraded' : 'Fresh'} d
             assert.deepEqual(await snapshot(db), before, `${file} must roll back all rows`);
         });
     }
+    await t.test('Destructive operations are restricted to privileged roles', async () => {
+        const tables = ['event_candidates', 'weekly_batch_items', 'weekly_batches', 'profile_task_batch_items'];
+        // Simulate explicit and inherited legacy grants before reapplying the upgrade.
+        await db.exec(`grant delete on ${tables.map(table => `public.${table}`).join(', ')} to public, anon, authenticated`);
+        await db.exec(await readProjectFile('db/migrations/2026-12-26-revoke-anon-reset.sql'));
+        for (const table of ['profile_task_batch_decisions', 'profile_task_batch_items']) {
+            const policy = (await db.query(`select roles, cmd, qual, with_check from pg_policies where schemaname = 'public'
+                and tablename = $1 and policyname = $2`, [table, `public ${table.replaceAll('_', ' ')}`])).rows;
+            assert.deepEqual(policy, [{ roles: ['anon'], cmd: 'ALL', qual: 'true', with_check: 'true' }]);
+        }
+        for (const role of ['anon', 'authenticated']) {
+            for (const table of tables) {
+                const result = await db.query("select has_table_privilege($1, $2, 'DELETE') as allowed", [role, `public.${table}`]);
+                assert.equal(result.rows[0].allowed, false, `${role} must not delete from ${table}`);
+            }
+            await db.exec(`set role ${role}`);
+            try {
+                await assert.rejects(db.query('select public.reset_application_data()'), /permission denied/);
+                for (const table of tables) {
+                    await assert.rejects(db.query(`delete from public.${table}`), /permission denied/);
+                }
+            } finally {
+                await db.exec('reset role');
+            }
+        }
+        const publicGrants = (await db.query(`select c.relname from pg_class c
+            join pg_namespace n on n.oid = c.relnamespace,
+            lateral aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) acl
+            where n.nspname = 'public' and c.relname = any($1::text[])
+              and acl.grantee = 0 and acl.privilege_type = 'DELETE'`, [tables])).rows;
+        assert.deepEqual(publicGrants, []);
+    });
     await t.test('Registry sources match SQL imports and reject cross-game candidates', async () => {
         await db.exec('begin; set local role anon;');
         try {

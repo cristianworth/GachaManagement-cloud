@@ -186,7 +186,7 @@ for (const migrated of [false, true]) {
             });
 
             await t.test('reset clears profile state and preserves fixed identities', async () => {
-                await rpc(db, 'reset_application_data', []);
+                await db.exec('reset role; select public.reset_application_data(); set role anon;');
                 for (const table of ['games', 'tasks', 'event_candidates', 'profile_games', 'profile_tasks', 'profile_event_decisions', 'profile_weekly_batches']) {
                     assert.equal((await db.query(`select count(*)::integer n from ${table}`)).rows[0].n, 0);
                 }

@@ -37,7 +37,7 @@ for (const migrated of [false, true]) test(`profile model as anon (${migrated ? 
     await assert.rejects(db.query("insert into profile_games (profile_id,game_id) values ('missing',$1)", [game.id]), /foreign key/);
     await db.query('delete from tasks where id=$1', [shared.id]);
     assert.equal((await db.query('select count(*)::integer n from profile_tasks where task_id=$1', [shared.id])).rows[0].n, 0);
-    await db.query('select reset_application_data()');
+    await db.exec('reset role; select public.reset_application_data(); set role anon;');
     for (const table of [...tables.slice(1), 'games', 'tasks', 'event_candidates']) {
         assert.equal((await db.query(`select count(*)::integer n from ${table}`)).rows[0].n, 0);
     }
